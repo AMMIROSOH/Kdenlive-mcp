@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!DOCTYPE kpartgui>
+<effect xmlns="https://www.kdenlive.org" tag="frei0r.camerashake" id="frei0r.camerashake" type="video">
+    <name>Camera Shake</name>
+    <description>Camera movement effect with rotation, opacity, and blur.</description>
+    <author>PakeMPC</author>
+    <parameter type="animated" name="0" min="0" max="1" default="0.25" decimals="2" factor="100" suffix="%">
+        <name>X Amplitude</name>
+    </parameter>
+    <parameter type="animated" name="1" min="0" max="1" default="0.25" decimals="2" factor="100" suffix="%">
+        <name>Y Amplitude</name>
+    </parameter>
+    <parameter type="animated" name="2" min="0" max="1" default="0" decimals="2" factor="100" suffix="%">
+        <name>Rotation</name>
+    </parameter>
+    <parameter type="animated" name="3" min="0" max="1" default="0.2" decimals="2" factor="100" suffix="%">
+        <name>Zoom</name>
+    </parameter>
+    <parameter type="animated" name="4" min="0" max="1" default="0.25" decimals="2" factor="100" suffix="%">
+        <name>Speed</name>
+    </parameter>
+    <parameter type="animated" name="5" min="0" max="1" default="1" decimals="2" factor="100" suffix="%">
+        <name>Opacity</name>
+    </parameter>
+    <parameter type="animated" name="6" min="0" max="1" default="0" decimals="2" factor="100" suffix="%">
+        <name>Blur</name>
+    </parameter>
+    <parameter type="color" name="7" default="0x000000ff">
+        <name>Background Color</name>
+    </parameter>
+</effect>

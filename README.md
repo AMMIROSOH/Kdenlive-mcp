@@ -73,6 +73,8 @@ before exposing the server to additional software.
 - [Architecture and data ownership](docs/architecture.md)
 - [Runtime support](docs/runtime-support.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Local editing toolchain](docs/local-toolchain.md)
+- [Deterministic editing skill](docs/skills/video-editing-skill.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
 

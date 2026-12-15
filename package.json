@@ -49,7 +49,11 @@
     "release:verify": "node scripts/verify-release.mjs",
     "release:acceptance": "node scripts/release-acceptance.mjs",
     "fixtures:milestone-1": "pnpm --filter @kdenlive-mcp/project-core fixtures",
-    "worker:check": "python -m pytest apps/analysis-worker && python -m mypy apps/analysis-worker/src"
+    "worker:check": "python -m pytest apps/analysis-worker && python -m mypy apps/analysis-worker/src",
+    "toolchain:install": "node scripts/toolchain/cli.mjs install",
+    "toolchain:verify": "node scripts/toolchain/cli.mjs verify",
+    "toolchain:preprocess": "node scripts/toolchain/cli.mjs preprocess",
+    "toolchain:beats": "node scripts/toolchain/cli.mjs beats"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
