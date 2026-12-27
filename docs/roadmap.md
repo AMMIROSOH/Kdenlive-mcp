@@ -364,7 +364,7 @@ and propose reviewed transcript edits with cached, source/timeline-mapped result
 
 ## Milestone 6 — Kdenlive interoperability and editing knowledge
 
-**Status: implemented in the public preview. Kdenlive 26.04.x is the supported interchange target.**
+**Status: implemented in the public preview. Kdenlive 26.12.x is the supported interchange target (document format 1.1, shared with 26.04.x).**
 
 ### 6.1 OTIO export/import
 

@@ -866,11 +866,17 @@ export class WorkspaceService {
     const handle = this.#handle(input.projectId);
     const extension = input.format === 'kdenlive' ? '.kdenlive' : '.otio';
     const path = this.#artifactPath(handle, input.outputName, extension);
+    const captionFileName = `${basename(path)}.ass`;
     const exported = exportInterchange(
       handle.store.getProject(),
       input.format,
       {
-        captionFileName: `${basename(path)}.ass`,
+        captionFileName,
+        captionFilterPath: relative(
+          handle.root,
+          join(dirname(path), captionFileName),
+        ).replaceAll(sep, '/'),
+        mediaRoot: handle.root.replaceAll(sep, '/'),
       },
     );
     await mkdir(join(handle.root, 'artifacts'), { recursive: true });

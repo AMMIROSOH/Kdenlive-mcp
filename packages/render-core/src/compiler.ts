@@ -598,29 +598,6 @@ export async function compileProject(
     const hide = track.kind === 'audio' ? ' hide="video"' : ' hide="audio"';
     lines.push(`    <track producer="${track.playlistId}"${hide}/>`);
   }
-  physicalTracks.forEach((track, index) => {
-    if (index === 0) return;
-    if (track.kind === 'audio') {
-      lines.push(
-        `    <transition id="auto-mix-${escapeXml(track.id)}" in="0" out="${String(duration - 1)}">`,
-      );
-      lines.push(property('mlt_service', 'mix', 6));
-      lines.push(property('a_track', 0, 6));
-      lines.push(property('b_track', index, 6));
-      lines.push(property('always_active', 1, 6));
-      lines.push(property('sum', 1, 6));
-      lines.push('    </transition>');
-    } else {
-      lines.push(
-        `    <transition id="auto-composite-${escapeXml(track.id)}" in="0" out="${String(duration - 1)}">`,
-      );
-      lines.push(property('mlt_service', 'qtblend', 6));
-      lines.push(property('a_track', 0, 6));
-      lines.push(property('b_track', index, 6));
-      lines.push(property('always_active', 1, 6));
-      lines.push('    </transition>');
-    }
-  });
   for (const transition of [...project.transitions].sort(
     (a, b) => a.start - b.start || a.id.localeCompare(b.id),
   )) {
@@ -644,6 +621,29 @@ export async function compileProject(
     }
     lines.push('    </transition>');
   }
+  physicalTracks.forEach((track, index) => {
+    if (index === 0) return;
+    if (track.kind === 'audio') {
+      lines.push(
+        `    <transition id="auto-mix-${escapeXml(track.id)}" in="0" out="${String(duration - 1)}">`,
+      );
+      lines.push(property('mlt_service', 'mix', 6));
+      lines.push(property('a_track', 0, 6));
+      lines.push(property('b_track', index, 6));
+      lines.push(property('always_active', 1, 6));
+      lines.push(property('sum', 1, 6));
+      lines.push('    </transition>');
+    } else {
+      lines.push(
+        `    <transition id="auto-composite-${escapeXml(track.id)}" in="0" out="${String(duration - 1)}">`,
+      );
+      lines.push(property('mlt_service', 'qtblend', 6));
+      lines.push(property('a_track', 0, 6));
+      lines.push(property('b_track', index, 6));
+      lines.push(property('always_active', 1, 6));
+      lines.push('    </transition>');
+    }
+  });
   for (const marker of [...project.markers].sort(
     (a, b) => a.frame - b.frame || a.id.localeCompare(b.id),
   )) {

@@ -799,7 +799,7 @@ export function createMcpServer(options: ServerSessionOptions): McpServer {
     'interchange_export',
     {
       description:
-        'Export the current canonical project as an editable Kdenlive 26.04.x project or OTIO 0.18.1 timeline.',
+        'Export the current canonical project as an editable Kdenlive 26.12.x project or OTIO 0.18.1 timeline.',
       inputSchema: {
         projectId,
         format: z.enum(['kdenlive', 'otio']),

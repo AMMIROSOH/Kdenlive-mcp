@@ -84,6 +84,50 @@ describe('interchange core', () => {
     expect(exported.sidecars[0]?.contents).toContain('MCP_default_top_');
   });
 
+  it('writes the MLT media root and warns about transitions that cannot be exported', () => {
+    const project = createProject('Rooted');
+    project.captions.push({
+      id: '00000000-0000-4000-8000-000000000008',
+      start: 0,
+      end: 30,
+      text: 'Rooted caption',
+      style: { preset: 'default', position: 'bottom' },
+    });
+    const exported = exportInterchange(project, 'kdenlive', {
+      mediaRoot: 'C:/projects/rooted',
+      captionFileName: 'Rooted.kdenlive.ass',
+      captionFilterPath: 'artifacts/Rooted.kdenlive.ass',
+    });
+    expect(exported.contents).toContain(
+      '<mlt LC_NUMERIC="C" version="7.43.0" producer="main_bin" root="C:/projects/rooted">',
+    );
+    expect(exported.contents).toContain(
+      '<property name="av.filename">artifacts/Rooted.kdenlive.ass</property>',
+    );
+    expect(exported.sidecars[0]?.fileName).toBe('Rooted.kdenlive.ass');
+    expect(exported.contents).toContain(
+      '<property name="kdenlive:docproperties.kdenliveversion">26.12.0</property>',
+    );
+    expect(exported.targetVersion).toBe('Kdenlive 26.12.x / document 1.1');
+    project.transitions.push({
+      id: '00000000-0000-4000-8000-000000000004',
+      service: 'luma',
+      trackId: '00000000-0000-4000-8000-000000000005',
+      fromClipId: '00000000-0000-4000-8000-000000000006',
+      toClipId: '00000000-0000-4000-8000-000000000007',
+      start: 0,
+      duration: 10,
+      parameters: {},
+    });
+    const withTransition = exportInterchange(project, 'kdenlive');
+    expect(withTransition.fidelity).toContainEqual(
+      expect.objectContaining({
+        code: 'KDENLIVE_TRANSITION_NOT_EXPORTED',
+        entityId: '00000000-0000-4000-8000-000000000004',
+      }),
+    );
+  });
+
   it('rejects XML entity declarations and foreign round-trips', () => {
     expect(() =>
       parseInterchange('<!DOCTYPE x [<!ENTITY x "boom">]><mlt/>', 'kdenlive'),

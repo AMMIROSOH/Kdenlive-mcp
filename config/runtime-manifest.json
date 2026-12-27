@@ -5,6 +5,10 @@
     "minimum": "22.0.0",
     "bundled": false
   },
+  "supported": {
+    "kdenlive": ">=26.04 <27.0",
+    "kdenliveDocumentVersion": "1.1"
+  },
   "tested": {
     "windows": {
       "kdenlive": "26.04.2",

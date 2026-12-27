@@ -335,7 +335,9 @@ describe('Milestone 4 MCP protocol', () => {
       readFile(String(sidecars?.[0]?.path), 'utf8'),
     ]);
     expect(project).toContain('avfilter.subtitles');
-    expect(project).toContain('native-captions.kdenlive.ass');
+    expect(project).toContain(
+      '<property name="av.filename">artifacts/native-captions.kdenlive.ass</property>',
+    );
     expect(project).not.toContain('mlt_service">qtext');
     expect(ass).toContain('Dialogue: 0,0:00:01.00,0:00:03.00');
   });
