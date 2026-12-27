@@ -26,6 +26,8 @@ export interface ExportInterchangeOptions {
   readonly captionFileName?: string;
   /** Base directory written as the MLT root for relative managed media paths. */
   readonly mediaRoot?: string;
+  /** Root-relative path written to the Kdenlive subtitle filter; defaults to captionFileName. */
+  readonly captionFilterPath?: string;
 }
 export interface InterchangeExport {
   readonly format: InterchangeFormat;
@@ -347,7 +349,7 @@ function exportOtio(project: Project): string {
 
 function exportKdenlive(
   project: Project,
-  captionFileName: string,
+  captionFilterPath: string,
   mediaRoot?: string,
 ): string {
   const duration = Math.max(
@@ -505,7 +507,7 @@ function exportKdenlive(
       '    <filter id="filter-subtitles">',
       '      <property name="mlt_service">avfilter.subtitles</property>',
       '      <property name="internal_added">237</property>',
-      `      <property name="av.filename">${escapeXml(captionFileName)}</property>`,
+      `      <property name="av.filename">${escapeXml(captionFilterPath)}</property>`,
       '      <property name="av.alpha">1</property>',
       '      <property name="kdenlive:locked">1</property>',
       '    </filter>',
@@ -674,7 +676,11 @@ export function exportInterchange(
   const contents =
     format === 'otio'
       ? exportOtio(project)
-      : exportKdenlive(project, captionFileName, options.mediaRoot);
+      : exportKdenlive(
+          project,
+          options.captionFilterPath ?? captionFileName,
+          options.mediaRoot,
+        );
   return {
     format,
     targetVersion:

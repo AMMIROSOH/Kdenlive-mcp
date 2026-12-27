@@ -86,12 +86,25 @@ describe('interchange core', () => {
 
   it('writes the MLT media root and warns about transitions that cannot be exported', () => {
     const project = createProject('Rooted');
+    project.captions.push({
+      id: '00000000-0000-4000-8000-000000000008',
+      start: 0,
+      end: 30,
+      text: 'Rooted caption',
+      style: { preset: 'default', position: 'bottom' },
+    });
     const exported = exportInterchange(project, 'kdenlive', {
       mediaRoot: 'C:/projects/rooted',
+      captionFileName: 'Rooted.kdenlive.ass',
+      captionFilterPath: 'artifacts/Rooted.kdenlive.ass',
     });
     expect(exported.contents).toContain(
       '<mlt LC_NUMERIC="C" version="7.43.0" producer="main_bin" root="C:/projects/rooted">',
     );
+    expect(exported.contents).toContain(
+      '<property name="av.filename">artifacts/Rooted.kdenlive.ass</property>',
+    );
+    expect(exported.sidecars[0]?.fileName).toBe('Rooted.kdenlive.ass');
     expect(exported.contents).toContain(
       '<property name="kdenlive:docproperties.kdenliveversion">26.12.0</property>',
     );
