@@ -110,7 +110,7 @@ function rowToJob(row: JobRow): RenderJob {
     nativeExitCode: diagnostic?.nativeExitCode ?? null,
     diagnosticUri:
       diagnostic === null ? null : `kdenlive://diagnostics/${row.id}`,
-    meltInvoked: diagnostic !== null,
+    meltInvoked: row.attempts > 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

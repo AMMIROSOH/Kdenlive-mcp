@@ -871,6 +871,7 @@ export class WorkspaceService {
       input.format,
       {
         captionFileName: `${basename(path)}.ass`,
+        mediaRoot: handle.root,
       },
     );
     await mkdir(join(handle.root, 'artifacts'), { recursive: true });

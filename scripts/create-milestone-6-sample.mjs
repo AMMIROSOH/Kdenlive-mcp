@@ -19,7 +19,7 @@ await writeFile(path, exported.contents, 'utf8');
 await writeFile(examplePath, exported.contents, 'utf8');
 await writeFile(
   join(output, 'README.txt'),
-  'Open Kdenlive-MCP-Milestone-6.kdenlive in Kdenlive 26.04.x. This sample verifies the editable project interchange path.\n',
+  'Open Kdenlive-MCP-Milestone-6.kdenlive in Kdenlive 26.12.x (or 26.04.x). This sample verifies the editable project interchange path.\n',
   'utf8',
 );
 process.stdout.write(`${path}\n`);

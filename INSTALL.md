@@ -10,9 +10,10 @@ Kdenlive, MLT, or FFmpeg in the first public release.
 - Kdenlive with MLT, or separate `melt`, `ffmpeg`, and `ffprobe` executables.
 - Windows x64 or Linux x64. Other architectures are not release-tested yet.
 
-The tested Windows setup is Kdenlive 26.04.2 installed in
-`C:\Program Files\Kdenlive`. Linux CI tests the distribution against the Ubuntu
-MLT and FFmpeg packages. See [runtime support](docs/runtime-support.md).
+The supported Windows setup is Kdenlive 26.04.x through 26.12.x installed in
+`C:\Program Files\Kdenlive`; local acceptance ran on 26.04.2 and the current
+interchange target is 26.12.0. Linux CI tests the distribution against the
+Ubuntu MLT and FFmpeg packages. See [runtime support](docs/runtime-support.md).
 
 ## Windows source install
 

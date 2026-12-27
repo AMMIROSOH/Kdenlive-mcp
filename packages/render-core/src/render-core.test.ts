@@ -266,6 +266,58 @@ describe('MLT compiler', () => {
       'f90eca6eb163c1016ea9df1ccd0180af58417775e42885771bd76d6d9c84a2b9',
     );
   });
+
+  it('emits user transitions before automatic composites', async () => {
+    const project = fixtureProject();
+    const track = project.tracks[0];
+    const firstClip = track?.clips[0];
+    const firstAsset = project.assets[0];
+    if (
+      track === undefined ||
+      firstClip === undefined ||
+      firstAsset === undefined
+    )
+      throw new Error('Fixture data missing');
+    const secondAsset: Asset = {
+      ...firstAsset,
+      id: '00000000-0000-4000-8000-000000000308',
+      name: 'fixture-2.mkv',
+    };
+    const secondClip: Clip = {
+      ...firstClip,
+      id: '00000000-0000-4000-8000-000000000309',
+      assetId: secondAsset.id,
+      timelineStart: 90,
+      sourceIn: 10,
+      sourceOut: 90,
+      effects: [],
+    };
+    project.assets.push(secondAsset);
+    track.clips.push(secondClip);
+    project.transitions.push({
+      id: '00000000-0000-4000-8000-00000000030a',
+      service: 'luma',
+      trackId: track.id,
+      fromClipId: firstClip.id,
+      toClipId: secondClip.id,
+      start: 80,
+      duration: 15,
+      parameters: {},
+    });
+    const compiled = await compileProject(project, {
+      projectRoot: 'C:/portable-project',
+      mltVersion: '7.43.0',
+      capabilities: {
+        effects: ['brightness'],
+        transitions: ['luma'],
+        encoders: ['ffv1', 'pcm_s16le'],
+      },
+    });
+    expect(compiled.xml.indexOf('id="transition-')).toBeGreaterThan(-1);
+    expect(compiled.xml.indexOf('id="transition-')).toBeLessThan(
+      compiled.xml.indexOf('id="auto-composite-'),
+    );
+  });
 });
 
 describe('export profiles', () => {
@@ -436,6 +488,7 @@ describe('render jobs', () => {
       status: 'succeeded',
       attempts: 2,
       progress: 1,
+      meltInvoked: true,
     });
     expect(executor.calls).toBe(2);
     manager.close();

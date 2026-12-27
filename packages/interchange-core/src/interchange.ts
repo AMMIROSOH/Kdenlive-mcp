@@ -24,6 +24,8 @@ export interface InterchangeSidecar {
 export interface ExportInterchangeOptions {
   /** A sibling filename referenced by a Kdenlive subtitle filter. */
   readonly captionFileName?: string;
+  /** Base directory written as the MLT root for relative managed media paths. */
+  readonly mediaRoot?: string;
 }
 export interface InterchangeExport {
   readonly format: InterchangeFormat;
@@ -84,18 +86,26 @@ function fidelityFor(
   format: InterchangeFormat,
 ): FidelityIssue[] {
   if (format === 'kdenlive') {
-    return project.captions.flatMap((caption) =>
-      KNOWN_CAPTION_PRESETS.has(caption.style.preset)
-        ? []
-        : [
-            {
-              code: 'KDENLIVE_CAPTION_PRESET_FALLBACK',
-              severity: 'warning' as const,
-              message: `Caption preset ${caption.style.preset} is not supported by the Kdenlive subtitle exporter; default styling was used.`,
-              entityId: caption.id,
-            },
-          ],
-    );
+    return [
+      ...project.captions.flatMap((caption) =>
+        KNOWN_CAPTION_PRESETS.has(caption.style.preset)
+          ? []
+          : [
+              {
+                code: 'KDENLIVE_CAPTION_PRESET_FALLBACK',
+                severity: 'warning' as const,
+                message: `Caption preset ${caption.style.preset} is not supported by the Kdenlive subtitle exporter; default styling was used.`,
+                entityId: caption.id,
+              },
+            ],
+      ),
+      ...project.transitions.map((transition) => ({
+        code: 'KDENLIVE_TRANSITION_NOT_EXPORTED',
+        severity: 'warning' as const,
+        message: `Transition ${transition.service} is retained in MCP metadata but is not written as a native Kdenlive mix; the exported timeline has a hard cut.`,
+        entityId: transition.id,
+      })),
+    ];
   }
   const issues: FidelityIssue[] = [];
   for (const item of [...project.texts, ...project.captions]) {
@@ -335,7 +345,11 @@ function exportOtio(project: Project): string {
   )}\n`;
 }
 
-function exportKdenlive(project: Project, captionFileName: string): string {
+function exportKdenlive(
+  project: Project,
+  captionFileName: string,
+  mediaRoot?: string,
+): string {
   const duration = Math.max(
     1,
     ...project.tracks.flatMap((track) =>
@@ -352,7 +366,7 @@ function exportKdenlive(project: Project, captionFileName: string): string {
     .update(`${project.id}\0${String(project.revision)}`)
     .digest('hex')
     .slice(0, 32);
-  const encoded = encodedProject(project, 'kdenlive-26.04');
+  const encoded = encodedProject(project, 'kdenlive-26.12');
   const fps = project.settings.fps;
   const defaultVideoTrack = project.tracks.length === 0;
   const tracks = defaultVideoTrack
@@ -505,7 +519,7 @@ function exportKdenlive(project: Project, captionFileName: string): string {
       : '';
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
-    '<mlt LC_NUMERIC="C" version="7.40.0" producer="main_bin">',
+    `<mlt LC_NUMERIC="C" version="7.43.0" producer="main_bin"${mediaRoot === undefined ? '' : ` root="${escapeXml(mediaRoot)}"`}>`,
     `  <profile description="${escapeXml(project.name)}" width="${String(project.settings.width)}" height="${String(project.settings.height)}" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="${String(project.settings.width)}" display_aspect_den="${String(project.settings.height)}" frame_rate_num="${String(fps.numerator)}" frame_rate_den="${String(fps.denominator)}" colorspace="709"/>`,
     ...producerLines,
     `  <producer id="black_track" in="0" out="${String(duration - 1)}">`,
@@ -526,7 +540,7 @@ function exportKdenlive(project: Project, captionFileName: string): string {
     '    <property name="kdenlive:docproperties.enableTimelineZone">0</property>',
     '    <property name="kdenlive:docproperties.enableproxy">0</property>',
     '    <property name="kdenlive:docproperties.generateproxy">0</property>',
-    '    <property name="kdenlive:docproperties.kdenliveversion">26.04.2</property>',
+    '    <property name="kdenlive:docproperties.kdenliveversion">26.12.0</property>',
     ...(profileId === ''
       ? []
       : [
@@ -660,11 +674,11 @@ export function exportInterchange(
   const contents =
     format === 'otio'
       ? exportOtio(project)
-      : exportKdenlive(project, captionFileName);
+      : exportKdenlive(project, captionFileName, options.mediaRoot);
   return {
     format,
     targetVersion:
-      format === 'otio' ? 'OTIO 0.18.1' : 'Kdenlive 26.04.x / document 1.1',
+      format === 'otio' ? 'OTIO 0.18.1' : 'Kdenlive 26.12.x / document 1.1',
     contents,
     sha256: createHash('sha256').update(contents).digest('hex'),
     sidecars: finalizedSidecars,

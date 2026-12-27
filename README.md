@@ -19,7 +19,7 @@ outputs using the Kdenlive/MLT and FFmpeg installation already on your computer.
 - Output duration, stream, A/V sync, loudness, clipping, black, and freeze checks.
 - MCP over stdio or authenticated loopback Streamable HTTP.
 - Automatic Kdenlive/MLT/FFmpeg discovery and an actionable doctor command.
-- Editable Kdenlive 26.04.x and OTIO 0.18.1 export, plus reviewed import plans.
+- Editable Kdenlive 26.12.x (document format 1.1, also opens in 26.04.x) and OTIO 0.18.1 export, plus reviewed import plans.
 - Versioned editing recipes and advisory, durable timeline diagnostics.
 
 ## Quick start
