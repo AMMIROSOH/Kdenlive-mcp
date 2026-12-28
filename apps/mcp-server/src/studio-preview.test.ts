@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,8 +16,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { WorkspaceService } from './workspace.js';
 
-const meltAvailable = existsSync(resolveRuntimeExecutable('melt'));
-const suite = meltAvailable ? describe : describe.skip;
+function hasRealMelt(): boolean {
+  const executable = resolveRuntimeExecutable('melt');
+  if (!existsSync(executable)) return false;
+  const probe = spawnSync(executable, ['-version'], {
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  if (probe.status !== 0) return false;
+  return /(?:melt|mlt)/iu.test(`${probe.stdout}${probe.stderr}`);
+}
+
+const suite = hasRealMelt() ? describe : describe.skip;
 
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';

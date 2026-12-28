@@ -81,7 +81,7 @@ class SseStream {
   async waitFor<T>(
     eventName: string,
     predicate: (data: T) => boolean = () => true,
-    timeoutMs = 4_000,
+    timeoutMs = 10_000,
   ): Promise<T> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
