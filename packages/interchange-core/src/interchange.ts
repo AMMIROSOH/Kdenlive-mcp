@@ -4,7 +4,11 @@ import {
   clipDuration,
   createProject,
   projectSchema,
+  type Asset,
+  type Clip,
   type Project,
+  type Track,
+  type Transition,
 } from '@kdenlive-mcp/project-core';
 import { z } from 'zod';
 
@@ -77,6 +81,419 @@ function unescapeXml(value: string): string {
     .replaceAll('&amp;', '&');
 }
 
+type MixLayer = 0 | 1;
+
+interface PlannedClipSegment {
+  readonly clip: Clip;
+  readonly layer: MixLayer;
+  readonly timelineStart: number;
+  readonly timelineEnd: number;
+  readonly sourceIn: number;
+  readonly sourceOut: number;
+}
+
+interface PlannedMix {
+  readonly transition: Transition;
+  readonly mixStart: number;
+  readonly mixEnd: number;
+  readonly mixCut: number;
+  readonly fromLayer: MixLayer;
+  readonly toLayer: MixLayer;
+}
+
+interface TrackExportLayout {
+  readonly clips: readonly PlannedClipSegment[];
+  readonly mixes: readonly PlannedMix[];
+}
+
+interface TransitionExportPlan {
+  readonly tracks: ReadonlyMap<string, TrackExportLayout>;
+  readonly issues: readonly FidelityIssue[];
+}
+
+interface MixCandidate {
+  readonly transition: Transition;
+  readonly mixStart: number;
+  readonly mixEnd: number;
+  readonly mixCut: number;
+  readonly fromClip: Clip;
+  readonly toClip: Clip;
+  readonly fromEnd: number;
+}
+
+function transitionWarning(
+  transition: Transition,
+  detail: string,
+): FidelityIssue {
+  return {
+    code: 'KDENLIVE_TRANSITION_NOT_EXPORTED',
+    severity: 'warning',
+    message: `Transition ${transition.service} ${detail}`,
+    entityId: transition.id,
+  };
+}
+
+function handleWarning(transition: Transition): FidelityIssue {
+  return {
+    code: 'KDENLIVE_TRANSITION_INSUFFICIENT_HANDLES',
+    severity: 'warning',
+    message: `Transition ${transition.service} needs source handles the clips do not have; the exported timeline has a hard cut.`,
+    entityId: transition.id,
+  };
+}
+
+function planTrackTransitions(
+  track: Track,
+  transitions: readonly Transition[],
+  assets: ReadonlyMap<string, Asset>,
+): TrackExportLayout & { readonly issues: readonly FidelityIssue[] } {
+  const clips = [...track.clips].sort(
+    (a, b) => a.timelineStart - b.timelineStart || a.id.localeCompare(b.id),
+  );
+  const clipIndex = new Map(clips.map((clip, index) => [clip.id, index]));
+  const supportedService = track.kind === 'video' ? 'luma' : 'mix';
+  const issues: FidelityIssue[] = [];
+  const candidates: MixCandidate[] = [];
+  for (const transition of transitions) {
+    if (transition.service !== supportedService) {
+      issues.push(
+        transitionWarning(
+          transition,
+          `is not exported as a native Kdenlive mix; the exported timeline has a hard cut.`,
+        ),
+      );
+      continue;
+    }
+    const fromIndex = clipIndex.get(transition.fromClipId);
+    const toIndex = clipIndex.get(transition.toClipId);
+    const from = fromIndex === undefined ? undefined : clips[fromIndex];
+    const to = toIndex === undefined ? undefined : clips[toIndex];
+    if (
+      from === undefined ||
+      to === undefined ||
+      fromIndex === undefined ||
+      toIndex === undefined ||
+      toIndex !== fromIndex + 1
+    ) {
+      issues.push(
+        transitionWarning(
+          transition,
+          'does not reference adjacent clips on its track; the exported timeline has a hard cut.',
+        ),
+      );
+      continue;
+    }
+    if (
+      from.speed.numerator !== from.speed.denominator ||
+      to.speed.numerator !== to.speed.denominator
+    ) {
+      issues.push(
+        transitionWarning(
+          transition,
+          'on a speed-adjusted clip is not exported as a native Kdenlive mix; the exported timeline has a hard cut.',
+        ),
+      );
+      continue;
+    }
+    if (
+      assets.get(from.assetId) === undefined ||
+      assets.get(to.assetId) === undefined
+    ) {
+      issues.push(
+        transitionWarning(
+          transition,
+          'references media missing from the project bin; the exported timeline has a hard cut.',
+        ),
+      );
+      continue;
+    }
+    const fromEnd = from.timelineStart + clipDuration(from);
+    const toEnd = to.timelineStart + clipDuration(to);
+    const mixStart = transition.start;
+    const mixEnd = transition.start + transition.duration;
+    if (
+      fromEnd !== to.timelineStart ||
+      mixStart < from.timelineStart ||
+      mixStart > fromEnd ||
+      mixEnd < to.timelineStart ||
+      mixEnd > toEnd
+    ) {
+      issues.push(
+        transitionWarning(
+          transition,
+          'does not span the edit point between its clips; the exported timeline has a hard cut.',
+        ),
+      );
+      continue;
+    }
+    candidates.push({
+      transition,
+      mixStart,
+      mixEnd,
+      mixCut: mixEnd - to.timelineStart,
+      fromClip: from,
+      toClip: to,
+      fromEnd,
+    });
+  }
+  let active = candidates;
+  for (;;) {
+    if (active.length === 0) break;
+    const headNeed = new Map<string, number>();
+    const tailNeed = new Map<string, number>();
+    for (const candidate of active) {
+      const head = Math.max(
+        0,
+        candidate.toClip.timelineStart - candidate.mixStart,
+      );
+      const tail = Math.max(0, candidate.mixEnd - candidate.fromEnd);
+      headNeed.set(
+        candidate.toClip.id,
+        Math.max(headNeed.get(candidate.toClip.id) ?? 0, head),
+      );
+      tailNeed.set(
+        candidate.fromClip.id,
+        Math.max(tailNeed.get(candidate.fromClip.id) ?? 0, tail),
+      );
+    }
+    const badClipIds = new Set<string>();
+    for (const clip of clips) {
+      const head = headNeed.get(clip.id) ?? 0;
+      const tail = tailNeed.get(clip.id) ?? 0;
+      if (head === 0 && tail === 0) continue;
+      const asset = assets.get(clip.assetId);
+      const availableTail =
+        asset?.probe.durationFrames === null ||
+        asset?.probe.durationFrames === undefined
+          ? tail
+          : Math.max(0, asset.probe.durationFrames - clip.sourceOut);
+      if (head > clip.sourceIn || tail > availableTail) badClipIds.add(clip.id);
+    }
+    if (badClipIds.size > 0) {
+      for (const candidate of active)
+        if (
+          badClipIds.has(candidate.fromClip.id) ||
+          badClipIds.has(candidate.toClip.id)
+        )
+          issues.push(handleWarning(candidate.transition));
+      active = active.filter(
+        (candidate) =>
+          !badClipIds.has(candidate.fromClip.id) &&
+          !badClipIds.has(candidate.toClip.id),
+      );
+      continue;
+    }
+    const layers = new Map<string, MixLayer>();
+    const conflicts = new Set<Transition>();
+    for (const clip of clips) {
+      const outgoing = active.filter(
+        (candidate) => candidate.fromClip.id === clip.id,
+      );
+      if (outgoing.length === 0) continue;
+      const fromLayer = layers.get(clip.id) ?? 0;
+      layers.set(clip.id, fromLayer);
+      for (const candidate of outgoing) {
+        const wanted: MixLayer = fromLayer === 0 ? 1 : 0;
+        const toLayer = layers.get(candidate.toClip.id);
+        if (toLayer !== undefined && toLayer !== wanted)
+          conflicts.add(candidate.transition);
+        else layers.set(candidate.toClip.id, wanted);
+      }
+    }
+    if (conflicts.size > 0) {
+      for (const candidate of active)
+        if (conflicts.has(candidate.transition))
+          issues.push(
+            transitionWarning(
+              candidate.transition,
+              'conflicts with another mix on its track; the exported timeline has a hard cut.',
+            ),
+          );
+      active = active.filter(
+        (candidate) => !conflicts.has(candidate.transition),
+      );
+      continue;
+    }
+    const incomingStart = new Map<string, number>();
+    const outgoingEnd = new Map<string, number>();
+    for (const candidate of active) {
+      incomingStart.set(
+        candidate.toClip.id,
+        Math.min(
+          incomingStart.get(candidate.toClip.id) ?? candidate.mixStart,
+          candidate.mixStart,
+        ),
+      );
+      outgoingEnd.set(
+        candidate.fromClip.id,
+        Math.max(
+          outgoingEnd.get(candidate.fromClip.id) ?? candidate.mixEnd,
+          candidate.mixEnd,
+        ),
+      );
+    }
+    const segments: PlannedClipSegment[] = clips.map((clip) => {
+      const clipEnd = clip.timelineStart + clipDuration(clip);
+      const head = Math.max(
+        0,
+        clip.timelineStart - (incomingStart.get(clip.id) ?? clip.timelineStart),
+      );
+      const tail = Math.max(0, (outgoingEnd.get(clip.id) ?? clipEnd) - clipEnd);
+      return {
+        clip,
+        layer: layers.get(clip.id) ?? 0,
+        timelineStart: clip.timelineStart - head,
+        timelineEnd: clipEnd + tail,
+        sourceIn: clip.sourceIn - head,
+        sourceOut: clip.sourceOut + tail,
+      };
+    });
+    let overlap = false;
+    for (const layer of [0, 1] as const) {
+      const items = segments
+        .filter((segment) => segment.layer === layer)
+        .sort((a, b) => a.timelineStart - b.timelineStart);
+      for (let index = 1; index < items.length; index += 1) {
+        const previous = items[index - 1];
+        const current = items[index];
+        if (
+          previous !== undefined &&
+          current !== undefined &&
+          current.timelineStart < previous.timelineEnd
+        )
+          overlap = true;
+      }
+    }
+    if (overlap) {
+      for (const candidate of active)
+        issues.push(
+          transitionWarning(
+            candidate.transition,
+            'overlaps another clip during native mix layout; the exported timeline has a hard cut.',
+          ),
+        );
+      break;
+    }
+    return {
+      clips: segments,
+      mixes: active.map((candidate) => ({
+        transition: candidate.transition,
+        mixStart: candidate.mixStart,
+        mixEnd: candidate.mixEnd,
+        mixCut: candidate.mixCut,
+        fromLayer: layers.get(candidate.fromClip.id) ?? 0,
+        toLayer: layers.get(candidate.toClip.id) ?? 0,
+      })),
+      issues,
+    };
+  }
+  return {
+    clips: clips.map((clip) => ({
+      clip,
+      layer: 0,
+      timelineStart: clip.timelineStart,
+      timelineEnd: clip.timelineStart + clipDuration(clip),
+      sourceIn: clip.sourceIn,
+      sourceOut: clip.sourceOut,
+    })),
+    mixes: [],
+    issues,
+  };
+}
+
+function planKdenliveTransitions(project: Project): TransitionExportPlan {
+  const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
+  const byTrack = new Map<string, Transition[]>();
+  const issues: FidelityIssue[] = [];
+  const knownTracks = new Set(project.tracks.map((track) => track.id));
+  for (const transition of project.transitions) {
+    if (!knownTracks.has(transition.trackId)) {
+      issues.push(
+        transitionWarning(
+          transition,
+          'references a missing track; the exported timeline has a hard cut.',
+        ),
+      );
+      continue;
+    }
+    const list = byTrack.get(transition.trackId) ?? [];
+    list.push(transition);
+    byTrack.set(transition.trackId, list);
+  }
+  const tracks = new Map<string, TrackExportLayout>();
+  for (const track of project.tracks) {
+    const planned = planTrackTransitions(
+      track,
+      byTrack.get(track.id) ?? [],
+      assets,
+    );
+    tracks.set(track.id, { clips: planned.clips, mixes: planned.mixes });
+    issues.push(...planned.issues);
+  }
+  return { tracks, issues };
+}
+
+function mixTransitionLines(mix: PlannedMix, track: Track): string[] {
+  const audio = track.kind === 'audio';
+  const reverse = audio ? (mix.fromLayer === 1 ? 1 : 0) : 0;
+  const defaults: [string, string | number | boolean][] = audio
+    ? [
+        ['a_track', 0],
+        ['b_track', 1],
+        ['duck_threshold', 0],
+        ['duck_attenuation', -12],
+        ['duck_level', 0],
+        ['duck_fade_in', 1500],
+        ['duck_fade_out', 250],
+        ['prefix', ''],
+        ['mlt_service', 'mix'],
+        ['kdenlive_id', 'mix'],
+        ['kdenlive:mixcut', mix.mixCut],
+        ['start', -1],
+        ['accepts_blanks', 1],
+        ['reverse', reverse],
+      ]
+    : [
+        ['a_track', mix.fromLayer],
+        ['b_track', mix.toLayer],
+        ['factory', 'loader'],
+        ['resource', ''],
+        ['mlt_service', 'luma'],
+        ['kdenlive_id', 'luma'],
+        ['kdenlive:mixcut', mix.mixCut],
+        ['softness', 0],
+        ['alpha_over', 0],
+        ['fix_background_alpha', 1],
+        ['invert', 0],
+        ['reverse', reverse],
+      ];
+  const reserved = new Set([
+    'a_track',
+    'b_track',
+    'mlt_service',
+    'kdenlive_id',
+    'kdenlive:mixcut',
+    'internal_added',
+    'start',
+    'accepts_blanks',
+  ]);
+  const properties = new Map<string, string | number | boolean>(defaults);
+  for (const [name, value] of Object.entries(mix.transition.parameters).sort(
+    ([a], [b]) => a.localeCompare(b),
+  )) {
+    if (reserved.has(name) || (audio && name === 'reverse')) continue;
+    properties.set(name, value);
+  }
+  return [
+    `    <transition id="mix-${escapeXml(mix.transition.id)}" in="${String(mix.mixStart)}" out="${String(mix.mixEnd)}">`,
+    ...[...properties.entries()].map(
+      ([name, value]) =>
+        `      <property name="${escapeXml(name)}">${escapeXml(String(value))}</property>`,
+    ),
+    '    </transition>',
+  ];
+}
+
 function encodedProject(project: Project, target: string): string {
   return Buffer.from(
     JSON.stringify({ project, exportedAt: project.updatedAt, target }),
@@ -88,6 +505,12 @@ function fidelityFor(
   format: InterchangeFormat,
 ): FidelityIssue[] {
   if (format === 'kdenlive') {
+    const transitionPlan = planKdenliveTransitions(project);
+    const issuesByTransition = new Map(
+      transitionPlan.issues.flatMap((issue) =>
+        issue.entityId === undefined ? [] : [[issue.entityId, issue] as const],
+      ),
+    );
     return [
       ...project.captions.flatMap((caption) =>
         KNOWN_CAPTION_PRESETS.has(caption.style.preset)
@@ -101,12 +524,10 @@ function fidelityFor(
               },
             ],
       ),
-      ...project.transitions.map((transition) => ({
-        code: 'KDENLIVE_TRANSITION_NOT_EXPORTED',
-        severity: 'warning' as const,
-        message: `Transition ${transition.service} is retained in MCP metadata but is not written as a native Kdenlive mix; the exported timeline has a hard cut.`,
-        entityId: transition.id,
-      })),
+      ...project.transitions.flatMap((transition) => {
+        const issue = issuesByTransition.get(transition.id);
+        return issue === undefined ? [] : [issue];
+      }),
     ];
   }
   const issues: FidelityIssue[] = [];
@@ -379,6 +800,7 @@ function exportKdenlive(
           kind: 'video' as const,
           clips: [],
           locked: false,
+          syncLocked: false,
           muted: false,
           hidden: false,
         },
@@ -406,41 +828,81 @@ function exportKdenlive(
   const captions = [...project.captions].sort(
     (a, b) => a.start - b.start || a.id.localeCompare(b.id),
   );
+  const transitionPlan = planKdenliveTransitions(project);
   const timelineLines: string[] = [];
   tracks.forEach((track, trackIndex) => {
     const firstPlaylist = trackIndex * 2;
     const secondPlaylist = firstPlaylist + 1;
     const hide = track.kind === 'video' ? 'audio' : 'video';
-    timelineLines.push(`  <playlist id="playlist${String(firstPlaylist)}">`);
-    if (track.kind === 'audio')
-      timelineLines.push(
-        '    <property name="kdenlive:audio_track">1</property>',
-      );
-    if (!defaultVideoTrack)
-      timelineLines.push(
-        `    <property name="kdenlive_mcp.track">${escapeXml(Buffer.from(JSON.stringify(track)).toString('base64'))}</property>`,
-      );
-    let cursor = 0;
-    for (const clip of [...track.clips].sort(
-      (a, b) => a.timelineStart - b.timelineStart || a.id.localeCompare(b.id),
-    )) {
-      if (clip.timelineStart > cursor)
-        timelineLines.push(
-          `    <blank length="${String(clip.timelineStart - cursor)}"/>`,
+    const layout = transitionPlan.tracks.get(track.id) ?? {
+      clips: [...track.clips]
+        .sort(
+          (a, b) =>
+            a.timelineStart - b.timelineStart || a.id.localeCompare(b.id),
+        )
+        .map((clip) => ({
+          clip,
+          layer: 0 as const,
+          timelineStart: clip.timelineStart,
+          timelineEnd: clip.timelineStart + clipDuration(clip),
+          sourceIn: clip.sourceIn,
+          sourceOut: clip.sourceOut,
+        })),
+      mixes: [],
+    };
+    for (const [layer, playlistNumber] of [
+      [0, firstPlaylist],
+      [1, secondPlaylist],
+    ] as const) {
+      const primary = layer === 0;
+      const segments = layout.clips
+        .filter((segment) => segment.layer === layer)
+        .sort(
+          (a, b) =>
+            a.timelineStart - b.timelineStart ||
+            a.clip.id.localeCompare(b.clip.id),
         );
-      const asset = assetIds.get(clip.assetId);
-      if (asset === undefined) continue;
-      timelineLines.push(
-        `    <entry producer="${asset.producer}" in="${String(clip.sourceIn)}" out="${String(clip.sourceOut - 1)}">`,
-        `      <property name="kdenlive:id">${String(asset.binId)}</property>`,
-        `      <property name="kdenlive_mcp.clip">${escapeXml(Buffer.from(JSON.stringify(clip)).toString('base64'))}</property>`,
-        '    </entry>',
-      );
-      cursor = clip.timelineStart + clipDuration(clip);
+      if (
+        segments.length === 0 &&
+        track.kind !== 'audio' &&
+        (!primary || defaultVideoTrack)
+      ) {
+        timelineLines.push(
+          `  <playlist id="playlist${String(playlistNumber)}"/>`,
+        );
+        continue;
+      }
+      timelineLines.push(`  <playlist id="playlist${String(playlistNumber)}">`);
+      if (track.kind === 'audio')
+        timelineLines.push(
+          '    <property name="kdenlive:audio_track">1</property>',
+        );
+      if (primary && !defaultVideoTrack)
+        timelineLines.push(
+          `    <property name="kdenlive_mcp.track">${escapeXml(Buffer.from(JSON.stringify(track)).toString('base64'))}</property>`,
+        );
+      let cursor = 0;
+      for (const segment of segments) {
+        if (segment.timelineStart > cursor)
+          timelineLines.push(
+            `    <blank length="${String(segment.timelineStart - cursor)}"/>`,
+          );
+        const asset = assetIds.get(segment.clip.assetId);
+        if (asset === undefined) continue;
+        timelineLines.push(
+          `    <entry producer="${asset.producer}" in="${String(segment.sourceIn)}" out="${String(segment.sourceOut - 1)}">`,
+          `      <property name="kdenlive:id">${String(asset.binId)}</property>`,
+          `      <property name="kdenlive_mcp.clip">${escapeXml(Buffer.from(JSON.stringify(segment.clip)).toString('base64'))}</property>`,
+          '    </entry>',
+        );
+        cursor = segment.timelineEnd;
+      }
+      timelineLines.push('  </playlist>');
     }
-    timelineLines.push('  </playlist>');
-    timelineLines.push(
-      `  <playlist id="playlist${String(secondPlaylist)}"${track.kind === 'audio' ? '><property name="kdenlive:audio_track">1</property></playlist>' : '/>'}`,
+    const mixes = [...layout.mixes].sort(
+      (a, b) =>
+        a.mixStart - b.mixStart ||
+        a.transition.id.localeCompare(b.transition.id),
     );
     timelineLines.push(
       `  <tractor id="tractor${String(trackIndex)}" in="0" out="${String(duration - 1)}">`,
@@ -456,6 +918,7 @@ function exportKdenlive(
         : []),
       `    <track hide="${hide}" producer="playlist${String(firstPlaylist)}"/>`,
       `    <track hide="${hide}" producer="playlist${String(secondPlaylist)}"/>`,
+      ...mixes.flatMap((mix) => mixTransitionLines(mix, track)),
       '  </tractor>',
     );
   });
