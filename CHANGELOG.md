@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.3.0](https://github.com/AMMIROSOH/Kdenlive-mcp/compare/kdenlive-mcp-v1.2.0...kdenlive-mcp-v1.3.0) (2026-12-28)
+
+
+### Features
+
+* **studio:** read-only Kdenlive agent studio with live timeline, previews, and chat ([332388f](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/332388f66adf54445a6b7889bc327882a5fb82a9))
+* **studio:** read-only Kdenlive agent studio with live timeline, previews, and chat ([8a7ec37](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/8a7ec37dcfec5ffa4d457758c24ae97ef7ecedd6))
+* **studio:** wave 2 read-only pointing, history, inspector, bin, waveforms, jobs and transport ([59cb183](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/59cb183b79c6677714c7e5135b6de630f882ebcc))
+* **studio:** wave 2 read-only pointing, history, inspector, bin, waveforms, jobs, transport ([9180a73](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/9180a739f6371d517747bb3d0a626889680fd8a0))
+
+
+### Bug Fixes
+
+* address transition export review notes ([aecf069](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/aecf069655dc9002456c0826370f99ca82d93f82))
+* **ci:** trigger release artifacts after Release Please publishes ([3e4c694](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/3e4c694793889273e95d2ee211408d8ad394203f))
+* **ci:** trigger release artifacts after Release Please publishes ([650004a](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/650004add07d1d27dfbe129a583249f3edb2b88c))
+* export transitions as native Kdenlive same-track mixes ([1f972dc](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/1f972dc435cbeee12e64d2fce873af535c73ed26))
+* export transitions as native Kdenlive same-track mixes ([8d8fb64](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/8d8fb641b87d17a9f91365f3525ebdc577c5807e))
+* **studio:** address PR review findings ([802e875](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/802e87587884e9d82af436fe195952be9e170c3f))
+* **studio:** bound waveform memory and media cache, enforce verify ownership, add output range and history selectors ([4327d6d](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/4327d6d4231cb9a2c70a132179f70343bcf6f35b))
+* **studio:** null diff for unknown revision and retry preview read after cache prune ([a0343e4](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/a0343e49b9264d964b5f134addb4795bc597193d))
+* **studio:** resizable panels and reliable chunked playback ([43046a8](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/43046a852b13715fda4afe401963f754c4f87bcc))
+
 ## [1.2.0](https://github.com/AMMIROSOH/Kdenlive-mcp/compare/kdenlive-mcp-v1.1.0...kdenlive-mcp-v1.2.0) (2026-12-27)
 
 
