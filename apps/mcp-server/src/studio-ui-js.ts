@@ -8,6 +8,8 @@ export const STUDIO_JS = `(function () {
     projectId: null,
     projects: [],
     snapshot: null,
+    live: null,
+    previous: null,
     diff: null,
     diffByRevision: {},
     activity: [],
@@ -42,7 +44,23 @@ export const STUDIO_JS = `(function () {
     laneOrder: [],
     clipEls: {},
     loaded: false,
-    toastTimer: null
+    toastTimer: null,
+    history: { revisions: [], checkpoints: [], currentRevision: null },
+    historyView: null,
+    ghost: null,
+    selection: null,
+    inspector: null,
+    inspectorClipId: null,
+    assetFilter: null,
+    waveforms: {},
+    waveformPending: {},
+    thumbs: {},
+    jobVerify: {},
+    agentEdit: null,
+    shuttle: { timer: null, direction: 0, speed: 1 },
+    clipById: {},
+    assetById: {},
+    jobTimer: null
   };
 
   var LAYOUT_KEY = 'kdenlive-studio-layout-v1';
@@ -50,7 +68,9 @@ export const STUDIO_JS = `(function () {
     sideWidth: 430,
     timelineHeight: 0,
     activitySize: 50,
-    collapsed: { monitor: false, activity: false, chat: false, timeline: false },
+    dockWidth: 270,
+    binSize: 42,
+    collapsed: { monitor: false, activity: false, chat: false, timeline: false, bin: false, inspector: false, jobs: false },
     zoom: 24,
     muted: true
   };
@@ -78,8 +98,10 @@ export const STUDIO_JS = `(function () {
       if (typeof saved.sideWidth === 'number' && isFinite(saved.sideWidth)) layout.sideWidth = saved.sideWidth;
       if (typeof saved.timelineHeight === 'number' && isFinite(saved.timelineHeight)) layout.timelineHeight = saved.timelineHeight;
       if (typeof saved.activitySize === 'number' && isFinite(saved.activitySize)) layout.activitySize = saved.activitySize;
+      if (typeof saved.dockWidth === 'number' && isFinite(saved.dockWidth)) layout.dockWidth = saved.dockWidth;
+      if (typeof saved.binSize === 'number' && isFinite(saved.binSize)) layout.binSize = saved.binSize;
       if (saved.collapsed && typeof saved.collapsed === 'object') {
-        ['monitor', 'activity', 'chat', 'timeline'].forEach(function (key) {
+        ['monitor', 'activity', 'chat', 'timeline', 'bin', 'inspector', 'jobs'].forEach(function (key) {
           layout.collapsed[key] = !!saved.collapsed[key];
         });
       }
@@ -101,6 +123,9 @@ export const STUDIO_JS = `(function () {
     var max = Math.max(160, window.innerHeight - 230);
     return Math.max(140, Math.min(max, Math.round(px)));
   }
+  function clampDockWidth(px) {
+    return Math.max(200, Math.min(360, Math.round(px)));
+  }
 
   function applyLayout() {
     var app = $('app');
@@ -108,8 +133,11 @@ export const STUDIO_JS = `(function () {
     if (layout.timelineHeight > 0) app.style.setProperty('--timeline-height', clampTimelineHeight(layout.timelineHeight) + 'px');
     else app.style.removeProperty('--timeline-height');
     layout.activitySize = Math.max(18, Math.min(82, layout.activitySize));
+    layout.binSize = Math.max(20, Math.min(75, layout.binSize));
     app.style.setProperty('--activity-size', layout.activitySize + '%');
-    ['monitor', 'activity', 'chat', 'timeline'].forEach(function (key) {
+    app.style.setProperty('--dock-width', clampDockWidth(layout.dockWidth) + 'px');
+    app.style.setProperty('--bin-size', layout.binSize + '%');
+    ['monitor', 'activity', 'chat', 'timeline', 'bin', 'inspector', 'jobs'].forEach(function (key) {
       var collapsed = !!layout.collapsed[key];
       var panel = document.querySelector('.panel[data-panel="' + key + '"]');
       if (panel) panel.classList.toggle('collapsed', collapsed);
@@ -126,6 +154,14 @@ export const STUDIO_JS = `(function () {
     if (timelineSplitter) timelineSplitter.style.display = layout.collapsed.timeline ? 'none' : '';
     var activitySplitter = document.querySelector('.splitter[data-split="activity"]');
     if (activitySplitter) activitySplitter.style.display = (layout.collapsed.activity || layout.collapsed.chat) ? 'none' : '';
+    var jobsSplitter = document.querySelector('.splitter[data-split="jobs"]');
+    if (jobsSplitter) jobsSplitter.style.display = (layout.collapsed.chat || layout.collapsed.jobs) ? 'none' : '';
+    var binSplitter = document.querySelector('.splitter[data-split="bin"]');
+    if (binSplitter) binSplitter.style.display = (layout.collapsed.bin || layout.collapsed.inspector) ? 'none' : '';
+    var leftDock = document.querySelector('.left-dock');
+    if (leftDock) leftDock.classList.toggle('collapsed', layout.collapsed.bin && layout.collapsed.inspector);
+    var dockSplitter = document.querySelector('.splitter[data-split="dock"]');
+    if (dockSplitter) dockSplitter.style.display = (layout.collapsed.bin && layout.collapsed.inspector) ? 'none' : '';
   }
 
   function bindSplitters() {
@@ -138,6 +174,9 @@ export const STUDIO_JS = `(function () {
           if (mode === 'side' && layout.collapsed.monitor) return;
           if (mode === 'timeline' && layout.collapsed.timeline) return;
           if (mode === 'activity' && (layout.collapsed.activity || layout.collapsed.chat)) return;
+          if (mode === 'jobs' && (layout.collapsed.chat || layout.collapsed.jobs)) return;
+          if (mode === 'bin' && (layout.collapsed.bin || layout.collapsed.inspector)) return;
+          if (mode === 'dock' && (layout.collapsed.bin && layout.collapsed.inspector)) return;
           event.preventDefault();
           var startX = event.clientX;
           var startY = event.clientY;
@@ -145,21 +184,33 @@ export const STUDIO_JS = `(function () {
           var sideColumn = document.querySelector('.side-column');
           var activityPanel = document.querySelector('.activity-panel');
           var timelinePanel = document.querySelector('.timeline-panel');
+          var leftDock = document.querySelector('.left-dock');
+          var binPanel = document.querySelector('.bin-panel');
           var startSide = sideColumn.getBoundingClientRect().width;
           var startTimeline = timelinePanel.getBoundingClientRect().height;
           var sideHeight = sideColumn.getBoundingClientRect().height - 6;
           var startActivity = activityPanel.getBoundingClientRect().height;
+          var startDock = leftDock ? leftDock.getBoundingClientRect().width : 270;
+          var dockHeight = leftDock ? leftDock.getBoundingClientRect().height - 6 : 1;
+          var startBin = binPanel ? binPanel.getBoundingClientRect().height : 1;
           var move = function (ev) {
             if (mode === 'side') {
               layout.sideWidth = clampSideWidth(startSide - (ev.clientX - startX));
-              app.style.setProperty('--side-width', layout.sideWidth + 'px');
+              app.style.setProperty('--side-width', clampSideWidth(layout.sideWidth) + 'px');
             } else if (mode === 'timeline') {
               layout.timelineHeight = clampTimelineHeight(startTimeline - (ev.clientY - startY));
-              app.style.setProperty('--timeline-height', layout.timelineHeight + 'px');
+              app.style.setProperty('--timeline-height', clampTimelineHeight(layout.timelineHeight) + 'px');
             } else if (mode === 'activity') {
               var next = startActivity + (ev.clientY - startY);
               layout.activitySize = Math.max(18, Math.min(82, (next / (sideHeight || 1)) * 100));
               app.style.setProperty('--activity-size', layout.activitySize + '%');
+            } else if (mode === 'dock') {
+              layout.dockWidth = clampDockWidth(startDock + (ev.clientX - startX));
+              app.style.setProperty('--dock-width', layout.dockWidth + 'px');
+            } else if (mode === 'bin') {
+              var binNext = startBin + (ev.clientY - startY);
+              layout.binSize = Math.max(20, Math.min(75, (binNext / (dockHeight || 1)) * 100));
+              app.style.setProperty('--bin-size', layout.binSize + '%');
             }
           };
           var end = function () {
@@ -183,6 +234,8 @@ export const STUDIO_JS = `(function () {
           if (mode === 'side') layout.sideWidth = 430;
           else if (mode === 'timeline') layout.timelineHeight = 0;
           else if (mode === 'activity') layout.activitySize = 50;
+          else if (mode === 'dock') layout.dockWidth = 270;
+          else if (mode === 'bin') layout.binSize = 42;
           applyLayout();
           saveLayout();
         });
@@ -197,6 +250,9 @@ export const STUDIO_JS = `(function () {
         applyLayout();
         saveLayout();
         if (key === 'timeline' && !layout.collapsed.timeline) {
+          window.requestAnimationFrame(function () { renderTimeline(null, null); });
+        }
+        if ((key === 'bin' || key === 'inspector') && !document.querySelector('.left-dock').classList.contains('collapsed')) {
           window.requestAnimationFrame(function () { renderTimeline(null, null); });
         }
       });
@@ -326,6 +382,15 @@ export const STUDIO_JS = `(function () {
         body.appendChild(chips);
       }
       if (entry.error) body.appendChild(el('div', 'activity-summary', 'Error: ' + entry.error));
+      if (entry.revision !== null && entry.revision !== undefined && entry.revision > 0 && (entry.projectId === null || entry.projectId === undefined || entry.projectId === state.projectId)) {
+        var ghostActive = state.ghost && state.ghost.entryId === entry.id;
+        var prevBtn = el('button', 'tiny-btn see-prev-btn' + (ghostActive ? ' active' : ''), ghostActive ? 'Hide previous' : 'See previous');
+        prevBtn.type = 'button';
+        prevBtn.title = 'Overlay rev ' + (entry.revision - 1) + ' as a ghost';
+        prevBtn.setAttribute('data-see-prev', String(entry.revision));
+        prevBtn.setAttribute('data-entry-id', entry.id);
+        body.appendChild(prevBtn);
+      }
       row.appendChild(body);
       feed.appendChild(row);
     }
@@ -342,6 +407,12 @@ export const STUDIO_JS = `(function () {
     }
     state.chat.forEach(function (message) {
       var bubble = el('div', 'chat-msg ' + (message.role === 'user' ? 'user' : 'agent'));
+      if (message.target) {
+        var targetText = message.target.kind === 'clip'
+          ? (message.target.label || 'clip') + (message.target.timecode ? ' @ ' + message.target.timecode : '')
+          : 'frame ' + message.target.frame + (message.target.timecode ? ' · ' + message.target.timecode : '');
+        bubble.appendChild(el('span', 'chat-msg-target', targetText));
+      }
       bubble.appendChild(el('span', 'chat-text', message.text));
       var stamp = '';
       try {
@@ -354,19 +425,149 @@ export const STUDIO_JS = `(function () {
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
 
+  function formatDuration(seconds) {
+    if (seconds === null || seconds === undefined || !isFinite(seconds)) return '–';
+    var s = Math.max(0, Math.round(seconds));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    return m + 'm ' + (s % 60) + 's';
+  }
+
+  function etaFor(job) {
+    if (job.status !== 'running') return null;
+    var p = job.progress || 0;
+    if (p < 0.02) return null;
+    var start = Date.parse(job.createdAt);
+    var now = Date.now();
+    if (!isFinite(start) || now <= start) return null;
+    var elapsed = (now - start) / 1000;
+    return Math.max(1, (elapsed * (1 - p)) / p);
+  }
+
+  function renderVerifyBlock(container, job) {
+    var result = state.jobVerify[job.id];
+    if (!result) return;
+    var box = el('div', 'job-verify');
+    if (result.loading) {
+      box.appendChild(el('span', 'panel-meta', 'Running verification checks…'));
+      container.appendChild(box);
+      return;
+    }
+    if (result.error) {
+      box.appendChild(el('span', 'job-verify-invalid', 'Verification failed: ' + result.error));
+      container.appendChild(box);
+      return;
+    }
+    box.appendChild(el('span', result.valid ? 'job-verify-valid' : 'job-verify-invalid', result.valid ? '✓ Output verified' : '✕ Verification found issues'));
+    var metrics = result.metrics || {};
+    var dl = el('dl', 'job-metrics');
+    var addRow = function (label, value) {
+      dl.appendChild(el('dt', null, label));
+      dl.appendChild(el('dd', null, value));
+    };
+    addRow('duration', metrics.durationSeconds === null || metrics.durationSeconds === undefined ? '–' : Number(metrics.durationSeconds).toFixed(2) + ' s');
+    addRow('frames', metrics.videoFrames === null || metrics.videoFrames === undefined ? '–' : String(metrics.videoFrames));
+    addRow('streams', result.diagnostics && result.diagnostics.some(function (d) { return d.code.indexOf('MISSING') >= 0; }) ? 'incomplete' : 'video + audio');
+    addRow('A/V sync', metrics.audioVideoSyncOffsetSeconds === null || metrics.audioVideoSyncOffsetSeconds === undefined ? '–' : (Number(metrics.audioVideoSyncOffsetSeconds).toFixed(3) + ' s'));
+    addRow('loudness', metrics.loudnessLufs === null || metrics.loudnessLufs === undefined ? '–' : (Number(metrics.loudnessLufs).toFixed(1) + ' LUFS'));
+    addRow('clipping', metrics.maxVolumeDb === null || metrics.maxVolumeDb === undefined ? '–' : (Number(metrics.maxVolumeDb).toFixed(1) + ' dB max'));
+    addRow('black', (metrics.blackSegments || 0) + ' segment' + ((metrics.blackSegments || 0) === 1 ? '' : 's'));
+    addRow('freeze', (metrics.freezeSegments || 0) + ' segment' + ((metrics.freezeSegments || 0) === 1 ? '' : 's'));
+    box.appendChild(dl);
+    if (result.diagnostics && result.diagnostics.length) {
+      var list = el('ul', 'job-diagnostics');
+      result.diagnostics.forEach(function (diag) {
+        var item = el('li', diag.severity === 'error' ? 'error' : '', String(diag.code || '') + ': ' + String(diag.message || ''));
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+    }
+    container.appendChild(box);
+  }
+
   function renderJobs() {
     var bar = $('jobs-bar');
     clear(bar);
-    var jobs = (state.jobs || []).slice(-6);
+    var allJobs = state.jobs || [];
+    var jobs = allJobs.filter(function (job) {
+      return job.projectId === null || job.projectId === undefined || job.projectId === state.projectId;
+    });
     if (!jobs.length) {
       bar.appendChild(el('span', null, 'Job queue: idle'));
+    } else {
+      jobs.slice(-6).forEach(function (job) {
+        var percent = job.status === 'running' || job.status === 'succeeded' ? Math.round((job.progress || 0) * 100) : 0;
+        var text = job.kind + ' · ' + job.status + (job.status === 'running' ? ' ' + percent + '%' : '');
+        bar.appendChild(el('span', 'job-chip ' + job.status, text));
+      });
+    }
+    var list = $('jobs-list');
+    clear(list);
+    $('jobs-count').textContent = jobs.length ? (jobs.length + ' job' + (jobs.length === 1 ? '' : 's')) : '';
+    if (!jobs.length) {
+      list.appendChild(el('div', 'jobs-empty', 'No render or preview jobs yet. Exports and previews submitted through MCP appear here live.'));
       return;
     }
-    jobs.forEach(function (job) {
-      var percent = job.status === 'running' || job.status === 'succeeded' ? Math.round((job.progress || 0) * 100) : 0;
-      var text = job.kind + ' · ' + job.status + (job.status === 'running' ? ' ' + percent + '%' : '');
-      bar.appendChild(el('span', 'job-chip ' + job.status, text));
+    jobs.slice().reverse().forEach(function (job) {
+      var row = el('div', 'job-row ' + job.status);
+      var head = el('div', 'job-row-head');
+      head.appendChild(el('span', 'job-name', job.outputName || job.id.slice(0, 8)));
+      head.appendChild(el('span', 'job-kind', job.kind));
+      head.appendChild(el('span', 'job-state ' + job.status, job.status));
+      row.appendChild(head);
+      var percent = Math.round(Math.max(0, Math.min(1, job.progress || 0)) * 100);
+      var progress = el('div', 'job-progress');
+      var fill = el('div', 'job-progress-fill');
+      fill.style.width = (job.status === 'succeeded' ? 100 : percent) + '%';
+      progress.appendChild(fill);
+      row.appendChild(progress);
+      var meta = el('div', 'job-row-meta');
+      meta.appendChild(el('span', null, percent + '%'));
+      var eta = etaFor(job);
+      if (eta !== null) meta.appendChild(el('span', null, 'ETA ' + formatDuration(eta)));
+      if (job.status === 'failed' && job.error) meta.appendChild(el('span', null, job.error));
+      row.appendChild(meta);
+      if (job.status === 'succeeded') {
+        var actions = el('div', 'job-actions');
+        var open = el('a', 'tiny-btn', 'Open output');
+        open.href = api('/api/job/output', { projectId: state.projectId, jobId: job.id });
+        open.target = '_blank';
+        open.rel = 'noopener';
+        actions.appendChild(open);
+        if (job.verify) {
+          var verifyBtn = el('button', 'tiny-btn', state.jobVerify[job.id] ? 'Re-verify' : 'Verify');
+          verifyBtn.type = 'button';
+          verifyBtn.setAttribute('data-verify-job', job.id);
+          actions.appendChild(verifyBtn);
+        }
+        row.appendChild(actions);
+        renderVerifyBlock(row, job);
+      }
+      list.appendChild(row);
     });
+  }
+
+  function requestVerify(jobId) {
+    state.jobVerify[jobId] = { loading: true };
+    renderJobs();
+    fetch(api('/api/job/verify', { projectId: state.projectId, jobId: jobId }))
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (result) {
+        if (result.ok && result.body && result.body.ok) {
+          state.jobVerify[jobId] = {
+            valid: !!result.body.valid,
+            diagnostics: result.body.diagnostics || [],
+            metrics: result.body.metrics || {}
+          };
+        } else {
+          state.jobVerify[jobId] = { error: (result.body && result.body.error && result.body.error.message) || 'HTTP error' };
+        }
+        renderJobs();
+      })
+      .catch(function (error) {
+        state.jobVerify[jobId] = { error: error && error.message ? error.message : 'Network error' };
+        renderJobs();
+      });
   }
 
   function updateTransport() {
@@ -451,7 +652,12 @@ export const STUDIO_JS = `(function () {
     var seq = ++state.stillSeq;
     var stillTimedOut = false;
     var guard = setTimeout(function () { stillTimedOut = true; controller.abort(); }, 20000);
-    var url = api('/api/preview/still', { projectId: state.projectId, frame: frame, width: 960 });
+    var stillParams = { projectId: state.projectId, frame: frame, width: 960 };
+    if (state.historyView) {
+      if (state.historyView.checkpoint) stillParams.checkpoint = state.historyView.checkpoint;
+      else stillParams.revision = state.historyView.revision;
+    }
+    var url = api('/api/preview/still', stillParams);
     fetch(url, { signal: controller.signal })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -588,7 +794,12 @@ export const STUDIO_JS = `(function () {
     var timedOut = false;
     var guard = setTimeout(function () { timedOut = true; controller.abort(); }, 45000);
     var quality = $('quality-select').value;
-    var url = api('/api/preview/range', { projectId: state.projectId, start: chunk.start, end: chunk.end, quality: quality });
+    var rangeParams = { projectId: state.projectId, start: chunk.start, end: chunk.end, quality: quality };
+    if (state.historyView) {
+      if (state.historyView.checkpoint) rangeParams.checkpoint = state.historyView.checkpoint;
+      else rangeParams.revision = state.historyView.revision;
+    }
+    var url = api('/api/preview/range', rangeParams);
     return fetch(url, { signal: controller.signal })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -885,10 +1096,18 @@ export const STUDIO_JS = `(function () {
           isNew = true;
         }
         if (node.parentNode !== lane) lane.appendChild(node);
-        node.className = 'clip kind-' + clip.component + (clip.linkedClipIds && clip.linkedClipIds.length ? ' linked' : '');
+        node.dataset.clipId = clip.id;
+        node.dataset.assetId = clip.assetId;
+        var baseClasses = 'clip kind-' + clip.component + (clip.linkedClipIds && clip.linkedClipIds.length ? ' linked' : '');
+        if (state.selection && state.selection.kind === 'clip' && state.selection.clipId === clip.id) baseClasses += ' clip-selected';
+        if (state.agentEdit && !state.historyView && state.agentEdit.clipIds.indexOf(clip.id) >= 0) baseClasses += ' agent-editing';
+        if (state.assetFilter) baseClasses += clip.assetId === state.assetFilter ? ' asset-hit' : ' asset-dim';
+        node.className = baseClasses;
         node.style.left = (clip.start * ppm) + 'px';
         node.style.width = Math.max(3, clip.duration * ppm) + 'px';
         node.style.backgroundColor = clip.color;
+        if (state.ghost) node.style.opacity = String(Math.max(0.2, state.ghost.mix));
+        else node.style.opacity = '';
         var labelNode = node.querySelector('.clip-label');
         var metaNode = node.querySelector('.clip-meta');
         if (labelNode) labelNode.textContent = clip.name;
@@ -906,6 +1125,7 @@ export const STUDIO_JS = `(function () {
           void node.offsetWidth;
           node.className = node.className + classes;
         }
+        if (clip.component === 'audio') ensureClipWaveform(node, clip);
       });
     });
     Object.keys(state.clipEls).forEach(function (id) {
@@ -919,6 +1139,159 @@ export const STUDIO_JS = `(function () {
         stale.parentNode.removeChild(stale);
       }
     });
+  }
+
+  function requestWaveform(assetId) {
+    if (state.waveforms[assetId] || state.waveformPending[assetId]) return;
+    state.waveformPending[assetId] = true;
+    fetch(api('/api/waveform', { projectId: state.projectId, assetId: assetId, points: 400 }))
+      .then(function (response) { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
+      .then(function (payload) {
+        state.waveformPending[assetId] = false;
+        if (payload && payload.ok && payload.waveform) {
+          state.waveforms[assetId] = payload.waveform;
+          Object.keys(state.clipEls).forEach(function (clipId) {
+            var clip = state.clipById[clipId];
+            if (clip && clip.assetId === assetId) {
+              var node = state.clipEls[clipId];
+              if (node && node.parentNode) ensureClipWaveform(node, clip);
+            }
+          });
+        }
+      })
+      .catch(function () {
+        state.waveformPending[assetId] = false;
+        state.waveforms[assetId] = { peaks: [] };
+      });
+  }
+
+  function ensureClipWaveform(node, clip) {
+    var canvas = node.querySelector('canvas.clip-wave');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.className = 'clip-wave';
+      node.appendChild(canvas);
+    }
+    var data = state.waveforms[clip.assetId];
+    if (!data) { requestWaveform(clip.assetId); return; }
+    if (!data.peaks || data.peaks.length === 0) return;
+    var width = Math.max(16, Math.round(parseFloat(node.style.width) || node.clientWidth || 16));
+    var height = 26;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(255,255,255,0.62)';
+    var asset = state.assetById ? state.assetById[clip.assetId] : null;
+    var totalFrames = asset && asset.durationFrames ? asset.durationFrames : 0;
+    var sourceIn = clip.sourceIn;
+    var sourceOut = clip.sourceOut;
+    var mid = height / 2;
+    var maxPeak = 0.001;
+    for (var m = 0; m < data.peaks.length; m++) if (data.peaks[m] > maxPeak) maxPeak = data.peaks[m];
+    for (var x = 0; x < width; x++) {
+      var frame = totalFrames > 0
+        ? sourceIn + (x / width) * (sourceOut - sourceIn)
+        : (x / width) * totalFrames;
+      var index = totalFrames > 0
+        ? Math.floor((frame / totalFrames) * data.peaks.length)
+        : Math.floor((x / width) * data.peaks.length);
+      if (index < 0) index = 0;
+      if (index >= data.peaks.length) index = data.peaks.length - 1;
+      var peak = (data.peaks[index] || 0) / maxPeak;
+      var half = Math.max(1, Math.round(peak * (mid - 2)));
+      ctx.fillRect(x, mid - half, 1, half * 2);
+    }
+  }
+
+  function clearGhostNodes() {
+    var existing = document.querySelectorAll('.ghost-clip');
+    for (var i = 0; i < existing.length; i++) {
+      if (existing[i].parentNode) existing[i].parentNode.removeChild(existing[i]);
+    }
+  }
+
+  function applyGhostMix() {
+    if (!state.ghost) return;
+    var mix = state.ghost.mix;
+    Object.keys(state.clipEls).forEach(function (id) {
+      var node = state.clipEls[id];
+      if (node) node.style.opacity = String(Math.max(0.2, mix));
+    });
+    var ghosts = document.querySelectorAll('.ghost-clip');
+    for (var i = 0; i < ghosts.length; i++) ghosts[i].style.opacity = String(Math.max(0.12, 1 - mix));
+  }
+
+  function renderGhost() {
+    clearGhostNodes();
+    var bar = $('ghost-bar');
+    if (!state.ghost || state.historyView) {
+      if (bar) bar.hidden = true;
+      return;
+    }
+    var snapshot = state.ghost.snapshot;
+    var ppm = pxPerFrame();
+    snapshot.tracks.forEach(function (track) {
+      var lane = state.laneEls[track.id];
+      if (!lane) return;
+      track.clips.forEach(function (clip) {
+        var ghost = el('div', 'ghost-clip', clip.name);
+        ghost.style.left = (clip.start * ppm) + 'px';
+        ghost.style.width = Math.max(3, clip.duration * ppm) + 'px';
+        ghost.style.opacity = String(Math.max(0.12, 1 - state.ghost.mix));
+        ghost.title = 'Previous rev ' + state.ghost.revision + ': ' + clip.name;
+        lane.appendChild(ghost);
+      });
+    });
+    if (bar) {
+      bar.hidden = false;
+      $('ghost-label').textContent = 'Ghost of rev ' + state.ghost.revision + ' vs rev ' + state.snapshot.revision;
+      $('ghost-slider').value = String(Math.round(state.ghost.mix * 100));
+    }
+  }
+
+  function updateAgentIndicator() {
+    var btn = $('offscreen-indicator');
+    if (!btn) return;
+    if (!state.agentEdit || state.historyView || !state.snapshot) { btn.hidden = true; return; }
+    var frame = state.agentEdit.region ? state.agentEdit.region.start : null;
+    var endFrame = state.agentEdit.region ? state.agentEdit.region.end : null;
+    if (frame === null) {
+      for (var c = 0; c < state.agentEdit.clipIds.length; c++) {
+        var clip = state.clipById[state.agentEdit.clipIds[c]];
+        if (clip) { frame = clip.start; endFrame = clip.end; break; }
+      }
+    }
+    if (frame === null) { btn.hidden = true; return; }
+    var ppm = pxPerFrame();
+    var x = frame * ppm;
+    var ex = (endFrame === null ? frame : endFrame) * ppm;
+    var viewport = $('timeline-viewport');
+    var left = viewport.scrollLeft;
+    var right = left + viewport.clientWidth;
+    if (ex < left + 24 || x > right - 24) {
+      btn.hidden = false;
+      var direction = x < left ? '\\u2190 ' : '';
+      var arrow = x > right - 24 ? ' \\u2192' : '';
+      btn.textContent = '\\u25CF agent is editing here ' + timecode(frame) + ' ' + direction + arrow;
+      btn.setAttribute('data-frame', String(frame));
+    } else {
+      btn.hidden = true;
+    }
+  }
+
+  function markAgentEdit(diff, snapshot) {
+    if (!diff) return;
+    var ids = [].concat(diff.addedClipIds || [], diff.movedClipIds || [], diff.trimmedClipIds || [], diff.changedClipIds || []);
+    if (!ids.length && !diff.region) return;
+    state.agentEdit = { revision: snapshot.revision, clipIds: ids, region: diff.region || null, at: Date.now() };
+    if (state.agentEditTimer) clearTimeout(state.agentEditTimer);
+    state.agentEditTimer = setTimeout(function () {
+      if (!state.agentEdit) return;
+      state.agentEdit = null;
+      renderTimeline(null, null);
+    }, 8000);
   }
 
   function renderTimeline(diff, previousSnapshot) {
@@ -935,11 +1308,23 @@ export const STUDIO_JS = `(function () {
       clear($('markers-layer'));
       canvas.style.width = '100%';
       updatePlayheadDom(false);
+      var emptyIndicator = $('offscreen-indicator');
+      if (emptyIndicator) emptyIndicator.hidden = true;
       return;
     }
     var snapshot = state.snapshot;
     var fps = fpsNumber();
     var ppm = pxPerFrame();
+    state.clipById = {};
+    var snapshotClips = [];
+    snapshot.tracks.forEach(function (track) {
+      track.clips.forEach(function (clip) {
+        state.clipById[clip.id] = clip;
+        snapshotClips.push(clip);
+      });
+    });
+    state.assetById = {};
+    (snapshot.assets || []).forEach(function (asset) { state.assetById[asset.id] = asset; });
     var totalFrames = Math.max(snapshot.duration + Math.round(fps * 5), Math.round(fps * 10));
     var width = Math.max(Math.round(totalFrames * ppm), viewport.clientWidth - 4, 240);
     canvas.style.width = width + 'px';
@@ -950,8 +1335,10 @@ export const STUDIO_JS = `(function () {
     renderSubtitles(snapshot, ppm, hasSubtitles);
     renderTracks(snapshot, ordered, ppm, diff);
     renderMarkers(snapshot, ppm, hasSubtitles);
+    renderGhost();
     updatePlayheadDom(false);
     if (state.followAgent) updatePlayheadDom(true);
+    updateAgentIndicator();
   }
 
   function updateMonitorMeta() {
@@ -969,28 +1356,460 @@ export const STUDIO_JS = `(function () {
     renderActivity();
     renderChat();
     renderJobs();
+    renderBin();
+    if (!state.inspector || state.inspectorClipId === null || state.inspectorClipId === undefined) renderInspector();
+    renderHistoryBar();
     updateTransport();
     updateMonitorMeta();
   }
 
-  function applyRevision(snapshot, diff, fromEvent) {
-    var previous = state.snapshot;
+  function updateTargetChip() {
+    var chip = $('chat-target-chip');
+    if (!chip) return;
+    if (!state.selection) {
+      chip.hidden = true;
+      return;
+    }
+    var sel = state.selection;
+    var label = sel.kind === 'clip'
+      ? sel.label + ' @ ' + sel.timecode
+      : 'frame ' + sel.frame + ' · ' + sel.timecode;
+    $('chat-target-label').textContent = label;
+    chip.hidden = false;
+  }
+
+  function clearSelection() {
+    state.selection = null;
+    state.inspectorClipId = null;
+    state.inspector = null;
+    updateTargetChip();
+    renderInspector();
+    if (state.snapshot) renderTimeline(null, null);
+  }
+
+  function selectClip(clipId) {
+    var clip = state.clipById[clipId];
+    if (!clip) return;
+    var playhead = Math.round(state.playhead);
+    var frame = playhead >= clip.start && playhead < clip.end ? playhead : clip.start;
+    if (frame !== state.playhead) {
+      state.playhead = frame;
+      updatePlayheadDom(false);
+      scheduleStill(120);
+    }
+    state.selection = { kind: 'clip', clipId: clipId, label: clip.name, frame: frame, timecode: timecode(frame) };
+    updateTargetChip();
+    state.inspectorClipId = clipId;
+    renderInspector();
+    if (state.snapshot) renderTimeline(null, null);
+    fetchInspector(clipId);
+  }
+
+  function selectFrame(frame) {
+    var clamped = Math.max(0, Math.round(frame));
+    state.selection = { kind: 'frame', clipId: null, label: 'frame ' + clamped, frame: clamped, timecode: timecode(clamped) };
+    updateTargetChip();
+  }
+
+  function fetchInspector(clipId) {
+    state.inspector = { loading: true, clipId: clipId };
+    renderInspector();
+    fetch(api('/api/inspector', { projectId: state.projectId, clipId: clipId }))
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (result) {
+        if (!state.selection || state.selection.clipId !== clipId) return;
+        if (result.ok && result.body && result.body.ok) {
+          state.inspector = result.body.detail;
+        } else {
+          state.inspector = { error: (result.body && result.body.error && result.body.error.message) || 'Inspector unavailable', clipId: clipId };
+        }
+        renderInspector();
+      })
+      .catch(function () {
+        if (!state.selection || state.selection.clipId !== clipId) return;
+        state.inspector = { error: 'Inspector unavailable', clipId: clipId };
+        renderInspector();
+      });
+  }
+
+  function addInspRows(parent, rows) {
+    var dl = el('dl', 'insp-rows');
+    rows.forEach(function (row) {
+      dl.appendChild(el('dt', null, row[0]));
+      dl.appendChild(el('dd', null, row[1]));
+    });
+    parent.appendChild(dl);
+  }
+
+  function keyframeCurveSvg(list, durationFrames) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 220 64');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    if (!list || !list.length) return svg;
+    var maxFrame = 1;
+    list.forEach(function (k) { if (k.frame > maxFrame) maxFrame = k.frame; });
+    if (durationFrames && durationFrames > maxFrame) maxFrame = durationFrames;
+    var numeric = true;
+    list.forEach(function (k) { if (typeof k.value !== 'number') numeric = false; });
+    var xFor = function (frame) { return 6 + (frame / maxFrame) * 208; };
+    if (numeric) {
+      var min = Infinity;
+      var max = -Infinity;
+      list.forEach(function (k) {
+        if (k.value < min) min = k.value;
+        if (k.value > max) max = k.value;
+      });
+      if (min === max) { min -= 1; max += 1; }
+      var yFor = function (value) { return 56 - ((value - min) / (max - min)) * 48; };
+      var points = list.map(function (k) { return xFor(k.frame).toFixed(1) + ',' + yFor(k.value).toFixed(1); }).join(' ');
+      var line = document.createElementNS(ns, 'polyline');
+      line.setAttribute('points', points);
+      svg.appendChild(line);
+      list.forEach(function (k) {
+        var dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', String(xFor(k.frame)));
+        dot.setAttribute('cy', String(yFor(k.value)));
+        dot.setAttribute('r', '2.2');
+        svg.appendChild(dot);
+      });
+      var minLabel = document.createElementNS(ns, 'text');
+      minLabel.setAttribute('x', '3');
+      minLabel.setAttribute('y', '62');
+      minLabel.textContent = String(Number(min.toFixed(2)));
+      svg.appendChild(minLabel);
+      var maxLabel = document.createElementNS(ns, 'text');
+      maxLabel.setAttribute('x', '3');
+      maxLabel.setAttribute('y', '10');
+      maxLabel.textContent = String(Number(max.toFixed(2)));
+      svg.appendChild(maxLabel);
+    } else {
+      var baseline = document.createElementNS(ns, 'path');
+      baseline.setAttribute('class', 'kf-marker');
+      baseline.setAttribute('d', 'M6 32 H214');
+      svg.appendChild(baseline);
+      list.forEach(function (k, index) {
+        var dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', String(xFor(k.frame)));
+        dot.setAttribute('cy', '32');
+        dot.setAttribute('r', '2.6');
+        svg.appendChild(dot);
+        var text = document.createElementNS(ns, 'text');
+        text.setAttribute('x', String(Math.min(170, xFor(k.frame) + 3)));
+        text.setAttribute('y', String(index % 2 === 0 ? 24 : 44));
+        text.textContent = String(k.value);
+        svg.appendChild(text);
+      });
+    }
+    return svg;
+  }
+
+  function addKeyframeTracks(parent, label, record, durationFrames) {
+    var names = Object.keys(record || {});
+    if (!names.length) return;
+    var section = el('div', 'insp-section');
+    section.appendChild(el('div', 'insp-title', label));
+    names.forEach(function (name) {
+      var list = record[name] || [];
+      var wrap = el('div', 'insp-kf');
+      wrap.appendChild(el('div', 'insp-kf-name', name + ' · ' + list.length + ' keyframe' + (list.length === 1 ? '' : 's')));
+      wrap.appendChild(keyframeCurveSvg(list, durationFrames));
+      section.appendChild(wrap);
+    });
+    parent.appendChild(section);
+  }
+
+  function renderInspector() {
+    var body = $('inspector-body');
+    if (!body) return;
+    clear(body);
+    var meta = $('inspector-meta');
+    if (!state.selection || state.selection.kind !== 'clip') {
+      meta.textContent = '';
+      body.appendChild(el('div', 'inspector-empty', 'Select a clip on the timeline to inspect its properties, effects, timing, source and keyframe curves. Read-only.'));
+      return;
+    }
+    var detail = state.inspector;
+    if (!detail || detail.loading) {
+      meta.textContent = state.selection.label;
+      body.appendChild(el('div', 'inspector-empty', 'Loading clip details…'));
+      return;
+    }
+    if (detail.error) {
+      meta.textContent = state.selection.label;
+      body.appendChild(el('div', 'inspector-empty', detail.error));
+      return;
+    }
+    meta.textContent = detail.component + ' · ' + detail.trackName;
+    var header = el('div', 'insp-section');
+    header.appendChild(el('div', 'insp-name', detail.name));
+    header.appendChild(el('div', 'panel-meta', detail.component + ' clip on track ' + detail.trackName + ' (' + detail.trackKind + ')'));
+    body.appendChild(header);
+    var timing = el('div', 'insp-section');
+    timing.appendChild(el('div', 'insp-title', 'Timing'));
+    addInspRows(timing, [
+      ['start', timecode(detail.timing.start) + '  (' + detail.timing.start + ')'],
+      ['end', timecode(detail.timing.end) + '  (' + detail.timing.end + ')'],
+      ['duration', timecode(detail.timing.duration)],
+      ['source', detail.timing.sourceIn + ' \\u2192 ' + detail.timing.sourceOut + ' frames'],
+      ['speed', detail.timing.speed.numerator + '/' + detail.timing.speed.denominator]
+    ]);
+    body.appendChild(timing);
+    var source = el('div', 'insp-section');
+    source.appendChild(el('div', 'insp-title', 'Source'));
+    addInspRows(source, [
+      ['asset', detail.source.name],
+      ['kind', detail.source.kind + (detail.source.hasAudio ? ' · has audio' : '')],
+      ['duration', detail.source.durationFrames !== null ? timecode(detail.source.durationFrames) : (detail.source.durationSeconds !== null ? Number(detail.source.durationSeconds).toFixed(2) + ' s' : '–')],
+      ['resolution', detail.source.width !== null ? detail.source.width + '\\u00D7' + detail.source.height : '–'],
+      ['codec', detail.source.codec || '–']
+    ]);
+    body.appendChild(source);
+    var props = el('div', 'insp-section');
+    props.appendChild(el('div', 'insp-title', 'Properties'));
+    addInspRows(props, [
+      ['opacity', String(detail.properties.opacity)],
+      ['transform', 'x ' + detail.properties.transform.x + ' · y ' + detail.properties.transform.y + ' · ' + detail.properties.transform.width + '\\u00D7' + detail.properties.transform.height + ' · rot ' + detail.properties.transform.rotation],
+      ['crop', 'T ' + detail.properties.crop.top + ' R ' + detail.properties.crop.right + ' B ' + detail.properties.crop.bottom + ' L ' + detail.properties.crop.left],
+      ['audio', 'vol ' + detail.properties.audio.volume + ' · pan ' + detail.properties.audio.pan + (detail.properties.audio.muted ? ' · muted' : '')],
+      ['linked', detail.properties.linkedClipIds.length ? detail.properties.linkedClipIds.length + ' clip(s)' : 'none']
+    ]);
+    body.appendChild(props);
+    var effects = el('div', 'insp-section');
+    effects.appendChild(el('div', 'insp-title', 'Effects (' + detail.effects.length + ')'));
+    if (!detail.effects.length) effects.appendChild(el('div', 'panel-meta', 'No effects on this clip.'));
+    detail.effects.forEach(function (effect) {
+      var box = el('div', 'insp-effect');
+      var head = el('div', 'insp-effect-head');
+      head.appendChild(el('span', 'insp-effect-name', effect.service));
+      head.appendChild(el('span', 'insp-enabled' + (effect.enabled ? '' : ' off'), effect.enabled ? 'on' : 'off'));
+      box.appendChild(head);
+      var paramNames = Object.keys(effect.parameters || {});
+      if (paramNames.length) {
+        addInspRows(box, paramNames.map(function (name) { return [name, String(effect.parameters[name])]; }));
+      }
+      var kfNames = Object.keys(effect.keyframes || {});
+      kfNames.forEach(function (name) {
+        var wrap = el('div', 'insp-kf');
+        wrap.appendChild(el('div', 'insp-kf-name', name));
+        wrap.appendChild(keyframeCurveSvg(effect.keyframes[name], detail.timing.duration));
+        box.appendChild(wrap);
+      });
+      effects.appendChild(box);
+    });
+    body.appendChild(effects);
+    addKeyframeTracks(body, 'Property keyframe curves', detail.propertyKeyframes, detail.timing.duration);
+  }
+
+  function renderBin() {
+    var grid = $('bin-grid');
+    if (!grid) return;
+    clear(grid);
+    var assets = state.snapshot && state.snapshot.assets ? state.snapshot.assets : [];
+    var usedCount = 0;
+    assets.forEach(function (asset) { if (asset.used) usedCount += 1; });
+    $('bin-meta').textContent = assets.length
+      ? assets.length + ' assets · ' + usedCount + ' used' + (state.assetFilter ? ' · filter active' : '')
+      : '';
+    if (!assets.length) {
+      grid.appendChild(el('div', 'bin-empty', 'No media assets imported yet.'));
+      return;
+    }
+    assets.forEach(function (asset) {
+      var card = el('button', 'bin-card' + (state.assetFilter === asset.id ? ' active' : ''));
+      card.type = 'button';
+      card.title = asset.name + (asset.used ? ' — used in ' + asset.clipCount + ' clip(s)' : ' — not used');
+      var thumb = el('div', 'bin-thumb' + (asset.kind === 'audio' ? ' audio-thumb' : ''));
+      if (asset.kind === 'audio') {
+        var bars = el('div', 'bin-audio-bars');
+        var heights = [34, 62, 82, 50, 74, 40, 66, 48, 78, 38];
+        heights.forEach(function (h) { var b = el('span'); b.style.height = h + '%'; bars.appendChild(b); });
+        thumb.appendChild(bars);
+      } else {
+        var img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = api('/api/asset/thumbnail', { projectId: state.projectId, assetId: asset.id, width: 160 });
+        img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
+        thumb.appendChild(img);
+      }
+      card.appendChild(thumb);
+      card.appendChild(el('div', 'bin-card-name', asset.name));
+      var meta = el('div', 'bin-card-meta');
+      var durationText = asset.durationFrames !== null && asset.durationFrames !== undefined
+        ? timecode(asset.durationFrames)
+        : (asset.durationSeconds !== null && asset.durationSeconds !== undefined ? Number(asset.durationSeconds).toFixed(1) + 's' : '–');
+      meta.appendChild(el('span', null, durationText));
+      meta.appendChild(el('span', 'bin-badge ' + (asset.used ? 'used' : 'unused'), asset.used ? 'used' : 'unused'));
+      card.appendChild(meta);
+      card.addEventListener('click', function () {
+        state.assetFilter = state.assetFilter === asset.id ? null : asset.id;
+        renderBin();
+        if (state.snapshot) renderTimeline(null, null);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function refreshHistory() {
+    if (!state.projectId) return;
+    var pid = state.projectId;
+    fetch(api('/api/revisions', { projectId: pid }))
+      .then(function (response) { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
+      .then(function (payload) {
+        if (!payload || !payload.ok || state.projectId !== pid) return;
+        state.history = {
+          revisions: payload.revisions || [],
+          checkpoints: payload.checkpoints || [],
+          currentRevision: payload.currentRevision
+        };
+        renderHistoryBar();
+      })
+      .catch(function () {});
+  }
+
+  function historyIndexForRevision(revision) {
+    var list = state.history.revisions || [];
+    for (var i = 0; i < list.length; i++) if (list[i].revision === revision) return i;
+    return -1;
+  }
+
+  function renderHistoryBar() {
+    var slider = $('history-slider');
+    if (!slider) return;
+    var list = state.history.revisions || [];
+    var checkpoints = state.history.checkpoints || [];
+    var viewed = state.historyView ? state.historyView.revision : null;
+    var displayed = viewed !== null ? viewed : (state.snapshot ? state.snapshot.revision : (state.live ? state.live.revision : null));
+    var index = displayed === null ? -1 : historyIndexForRevision(displayed);
+    if (index < 0 && list.length) {
+      index = 0;
+      for (var i = 0; i < list.length; i++) if (list[i].revision <= displayed) index = i;
+    }
+    slider.max = String(Math.max(0, list.length - 1));
+    slider.value = String(Math.max(0, index));
+    slider.disabled = list.length === 0;
+    $('history-readout').textContent = displayed === null ? 'rev –' : (state.historyView ? 'viewing rev ' + displayed : 'rev ' + displayed + ' · live');
+    var banner = $('history-banner');
+    var liveBtn = $('btn-live');
+    var pin = $('history-pin');
+    if (state.historyView) {
+      banner.hidden = false;
+      banner.textContent = state.historyView.kind === 'checkpoint'
+        ? 'viewing checkpoint “' + state.historyView.checkpoint + '” · rev ' + state.historyView.revision + ' — read-only'
+        : 'viewing rev ' + state.historyView.revision + ' — read-only';
+      liveBtn.hidden = false;
+      pin.disabled = false;
+      pin.checked = !!state.historyView.pinned;
+    } else {
+      banner.hidden = true;
+      liveBtn.hidden = true;
+      pin.disabled = true;
+      pin.checked = false;
+    }
+    var cpBox = $('history-checkpoints');
+    clear(cpBox);
+    checkpoints.forEach(function (checkpoint) {
+      var chip = el('button', 'checkpoint-chip', '\\u2605 ' + checkpoint.name + ' @ rev ' + checkpoint.revision);
+      chip.type = 'button';
+      chip.title = 'Preview checkpoint ' + checkpoint.name + ' (read-only)';
+      if (state.historyView && state.historyView.kind === 'checkpoint' && state.historyView.checkpoint === checkpoint.name) chip.classList.add('active');
+      chip.addEventListener('click', function () { viewCheckpoint(checkpoint.name); });
+      cpBox.appendChild(chip);
+    });
+  }
+
+  function applyHistoricalSnapshot(snapshot, diff, historyView) {
+    if (!snapshot) return;
+    if (state.playing) stopPlayback(false);
+    state.historyView = historyView;
     state.snapshot = snapshot;
-    if (snapshot && snapshot.projectId) state.projectId = snapshot.projectId;
     state.diff = diff || null;
-    if (diff) state.diffByRevision[snapshot.revision] = diff;
-    var revision = snapshot.revision;
+    state.historyIndex = 0;
+    var maxFrame = Math.max(0, snapshot.duration);
+    if (state.playhead > maxFrame) state.playhead = maxFrame;
+    if (snapshot.duration === 0) state.playhead = 0;
+    if (state.outPoint !== null && state.outPoint > snapshot.duration) state.outPoint = null;
+    if (state.inPoint !== null && state.inPoint > snapshot.duration) state.inPoint = null;
+    state.ghost = null;
+    renderAllPanels();
+    renderTimeline(null, state.previous);
+    scheduleStill(0);
+  }
+
+  function viewRevision(revision, keepPin) {
+    if (!state.projectId) return;
+    var pinned = keepPin ? !!(state.historyView && state.historyView.pinned) : false;
+    fetch(api('/api/snapshot', { projectId: state.projectId, revision: revision }))
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (result) {
+        if (!result.ok || !result.body || !result.body.ok) { showToast('Could not load rev ' + revision); return; }
+        applyHistoricalSnapshot(result.body.snapshot, result.body.diff, {
+          kind: 'revision', revision: result.body.revision, checkpoint: null, pinned: pinned
+        });
+      })
+      .catch(function () { showToast('Could not load rev ' + revision); });
+  }
+
+  function viewCheckpoint(name) {
+    if (!state.projectId) return;
+    fetch(api('/api/snapshot', { projectId: state.projectId, checkpoint: name }))
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (result) {
+        if (!result.ok || !result.body || !result.body.ok) { showToast('Could not load checkpoint'); return; }
+        applyHistoricalSnapshot(result.body.snapshot, null, {
+          kind: 'checkpoint', revision: result.body.revision, checkpoint: name, pinned: false
+        });
+      })
+      .catch(function () { showToast('Could not load checkpoint'); });
+  }
+
+  function returnToLive() {
+    if (!state.historyView) return;
+    if (!state.live) { state.historyView = null; fetchState(false); return; }
+    if (state.playing) stopPlayback(false);
+    state.historyView = null;
+    state.snapshot = state.live;
+    state.diff = state.diffByRevision[state.live.revision] || state.diff;
+    var maxFrame = Math.max(0, state.snapshot.duration);
+    if (state.playhead > maxFrame) state.playhead = maxFrame;
+    renderAllPanels();
+    renderTimeline(null, state.previous);
+    scheduleStill(0);
+  }
+
+  function updateProjectEntry(snapshot) {
+    if (!snapshot || !snapshot.projectId) return;
     var found = false;
     for (var i = 0; i < state.projects.length; i++) {
       if (state.projects[i].id === snapshot.projectId) {
-        state.projects[i].revision = revision;
+        state.projects[i].revision = snapshot.revision;
         found = true;
         break;
       }
     }
-    if (!found) {
-      state.projects.push({ id: snapshot.projectId, name: snapshot.name, revision: revision, updatedAt: snapshot.revisedAt });
+    if (!found) state.projects.push({ id: snapshot.projectId, name: snapshot.name, revision: snapshot.revision, updatedAt: snapshot.revisedAt });
+    renderProjectSelect();
+  }
+
+  function applyRevision(snapshot, diff, fromEvent) {
+    state.live = snapshot;
+    if (snapshot && snapshot.projectId) state.projectId = snapshot.projectId;
+    if (state.historyView && state.historyView.pinned) {
+      updateProjectEntry(snapshot);
+      refreshHistory();
+      renderHistoryBar();
+      if (fromEvent && diff) showToast((diff.summary || diff.operation || 'updated') + ' · rev ' + snapshot.revision + ' (pinned view)');
+      return;
     }
+    if (state.historyView) state.historyView = null;
+    var previous = state.snapshot;
+    state.previous = previous;
+    state.snapshot = snapshot;
+    state.diff = diff || null;
+    if (diff) state.diffByRevision[snapshot.revision] = diff;
+    var revision = snapshot.revision;
+    updateProjectEntry(snapshot);
     var maxFrame = Math.max(0, snapshot.duration);
     if (state.playhead > maxFrame) state.playhead = maxFrame;
     if (snapshot.duration === 0) state.playhead = 0;
@@ -1001,9 +1820,12 @@ export const STUDIO_JS = `(function () {
       if (snapshot.duration > 0) target = Math.min(target, snapshot.duration - 1);
       state.playhead = Math.max(0, target);
     }
+    if (diff) markAgentEdit(diff, snapshot);
     renderAllPanels();
     renderProjectSelect();
     renderTimeline(diff, previous);
+    refreshHistory();
+    if (state.selection && state.selection.kind === 'clip' && state.selection.clipId) fetchInspector(state.selection.clipId);
     if (!state.playing) {
       if (state.followAgent) updatePlayheadDom(true);
       scheduleStill(110);
@@ -1019,6 +1841,7 @@ export const STUDIO_JS = `(function () {
     state.preview = payload.preview || { melt: false, ffmpeg: false };
     state.activity = payload.activity || [];
     state.jobs = payload.jobs || [];
+    ensureJobTimer();
     state.chat = payload.chat || [];
     state.chatSeen = {};
     state.chat.forEach(function (m) { state.chatSeen[m.id] = true; });
@@ -1026,22 +1849,44 @@ export const STUDIO_JS = `(function () {
     if (!state.projectId && payload.selectedProjectId) state.projectId = payload.selectedProjectId;
     var incoming = payload.snapshot || null;
     if (incoming) {
+      state.live = incoming;
+      if (state.historyView && state.historyView.pinned) {
+        updateProjectEntry(incoming);
+        renderHistoryBar();
+        refreshHistory();
+        state.loaded = true;
+        return;
+      }
+      if (state.historyView) state.historyView = null;
       var previous = state.snapshot;
+      if (previous && previous.projectId !== incoming.projectId) {
+        state.selection = null;
+        state.assetFilter = null;
+        state.inspector = null;
+        state.inspectorClipId = null;
+        state.ghost = null;
+        updateTargetChip();
+        renderInspector();
+      }
       state.snapshot = incoming;
       state.projectId = incoming.projectId;
       state.diff = payload.latestDiff || null;
       if (payload.latestDiff) state.diffByRevision[incoming.revision] = payload.latestDiff;
       var isNewRevision = !!(animate && previous && incoming.projectId === previous.projectId && incoming.revision !== previous.revision);
       if (isNewRevision) {
+        state.previous = previous;
         var diff = payload.latestDiff || null;
         if (!state.playing && state.followAgent && diff && diff.region) {
           var target = diff.region.start;
           if (incoming.duration > 0) target = Math.min(target, incoming.duration - 1);
           state.playhead = Math.max(0, target);
         }
+        if (diff) markAgentEdit(diff, incoming);
         renderAllPanels();
         renderProjectSelect();
         renderTimeline(diff, previous);
+        refreshHistory();
+        if (state.selection && state.selection.kind === 'clip' && state.selection.clipId) fetchInspector(state.selection.clipId);
         if (!state.playing) {
           if (state.followAgent) updatePlayheadDom(true);
           scheduleStill(110);
@@ -1059,6 +1904,7 @@ export const STUDIO_JS = `(function () {
         renderAllPanels();
         renderProjectSelect();
         renderTimeline(null, previous);
+        refreshHistory();
         if (!state.playing) scheduleStill(0);
       }
     } else {
@@ -1088,6 +1934,14 @@ export const STUDIO_JS = `(function () {
     state.inPoint = null;
     state.outPoint = null;
     state.followAgent = true;
+    state.historyView = null;
+    state.ghost = null;
+    state.selection = null;
+    state.assetFilter = null;
+    state.inspector = null;
+    state.agentEdit = null;
+    updateTargetChip();
+    renderInspector();
     updateFollowButton();
     fetchState(false);
   }
@@ -1152,6 +2006,16 @@ export const STUDIO_JS = `(function () {
     renderActivity();
   }
 
+  function ensureJobTimer() {
+    if (state.jobTimer) return;
+    state.jobTimer = setInterval(function () {
+      var running = false;
+      for (var i = 0; i < state.jobs.length; i++) if (state.jobs[i].status === 'running' || state.jobs[i].status === 'queued') running = true;
+      if (running) renderJobs();
+      else { clearInterval(state.jobTimer); state.jobTimer = null; }
+    }, 1000);
+  }
+
   function onJobEvent(job) {
     var found = false;
     for (var i = 0; i < state.jobs.length; i++) {
@@ -1159,6 +2023,7 @@ export const STUDIO_JS = `(function () {
     }
     if (!found) state.jobs.push(job);
     if (state.jobs.length > 30) state.jobs.shift();
+    ensureJobTimer();
     renderJobs();
   }
 
@@ -1213,6 +2078,15 @@ export const STUDIO_JS = `(function () {
     input.value = '';
     var body = { text: text };
     if (state.projectId) body.projectId = state.projectId;
+    if (state.selection) {
+      body.target = {
+        kind: state.selection.kind,
+        clipId: state.selection.clipId,
+        frame: state.selection.frame,
+        timecode: state.selection.timecode,
+        label: state.selection.kind === 'clip' ? state.selection.label : ('frame ' + state.selection.frame)
+      };
+    }
     fetch(api('/api/chat'), {
       method: 'POST',
       headers: {
@@ -1231,6 +2105,10 @@ export const STUDIO_JS = `(function () {
   function bindScrubbing() {
     var viewport = $('timeline-viewport');
     var dragging = false;
+    var moved = false;
+    var startX = 0;
+    var startY = 0;
+    var startedOnRuler = false;
     function frameFromEvent(event) {
       var rect = $('timeline-canvas').getBoundingClientRect();
       var x = event.clientX - rect.left;
@@ -1239,22 +2117,35 @@ export const STUDIO_JS = `(function () {
     }
     viewport.addEventListener('pointerdown', function (event) {
       if (event.button !== 0) return;
-      if (event.target && event.target.closest && event.target.closest('.playhead')) return;
+      if (event.target && event.target.closest && (event.target.closest('.playhead') || event.target.closest('.clip'))) return;
       dragging = true;
+      moved = false;
+      startX = event.clientX;
+      startY = event.clientY;
+      startedOnRuler = !!(event.target && event.target.closest && event.target.closest('.ruler'));
       if (viewport.setPointerCapture) { try { viewport.setPointerCapture(event.pointerId); } catch (e) {} }
       setPlayhead(frameFromEvent(event), true);
       event.preventDefault();
     });
     viewport.addEventListener('pointermove', function (event) {
       if (!dragging) return;
+      if (Math.abs(event.clientX - startX) > 3 || Math.abs(event.clientY - startY) > 3) moved = true;
       setPlayhead(frameFromEvent(event), true);
     });
-    function endDrag() { dragging = false; }
+    function endDrag() {
+      if (dragging && !moved && startedOnRuler && state.snapshot) selectFrame(state.playhead);
+      dragging = false;
+    }
     viewport.addEventListener('pointerup', endDrag);
-    viewport.addEventListener('pointercancel', endDrag);
+    viewport.addEventListener('pointercancel', function () { dragging = false; });
+    viewport.addEventListener('click', function (event) {
+      var clipNode = event.target && event.target.closest ? event.target.closest('.clip') : null;
+      if (clipNode && clipNode.dataset && clipNode.dataset.clipId) selectClip(clipNode.dataset.clipId);
+    });
     viewport.addEventListener('scroll', function () {
       var heads = $('timeline-heads');
       heads.scrollTop = viewport.scrollTop;
+      updateAgentIndicator();
     });
     viewport.addEventListener('wheel', function (event) {
       if (!event.ctrlKey && !event.metaKey) return;
@@ -1276,6 +2167,134 @@ export const STUDIO_JS = `(function () {
     $('zoom-slider').value = String(Math.round(next));
     renderTimeline(null, null);
     viewport.scrollLeft = Math.max(0, centerFrame * pxPerFrame() - viewport.clientWidth / 2);
+  }
+
+  function toggleGhostForEntry(revision, entryId) {
+    if (state.ghost && state.ghost.entryId === entryId) {
+      state.ghost = null;
+      renderActivity();
+      if (state.snapshot) renderTimeline(null, null);
+      return;
+    }
+    if (!state.projectId || revision <= 0) return;
+    fetch(api('/api/snapshot', { projectId: state.projectId, revision: revision - 1 }))
+      .then(function (response) { return response.json(); })
+      .then(function (payload) {
+        if (!payload || !payload.ok || !payload.snapshot) { showToast('Could not load rev ' + (revision - 1)); return; }
+        state.ghost = { revision: revision - 1, snapshot: payload.snapshot, mix: 0.5, entryId: entryId };
+        renderActivity();
+        if (state.snapshot) renderTimeline(null, null);
+      })
+      .catch(function () { showToast('Could not load rev ' + (revision - 1)); });
+  }
+
+  function isTypingTarget(target) {
+    if (!target || !target.tagName) return false;
+    var tag = target.tagName.toLowerCase();
+    if (tag === 'textarea' || tag === 'input' || tag === 'select') return true;
+    if (target.isContentEditable) return true;
+    return false;
+  }
+
+  function shuttleStop() {
+    if (state.shuttle.timer) { clearInterval(state.shuttle.timer); state.shuttle.timer = null; }
+    state.shuttle.direction = 0;
+    state.shuttle.speed = 1;
+    var video = $('monitor-video');
+    if (video) { try { video.playbackRate = 1; } catch (e) {} }
+  }
+
+  function shuttleForward() {
+    if (state.historyView) return;
+    if (state.playing) {
+      state.shuttle.speed = Math.min(4, state.shuttle.speed < 1 ? 2 : state.shuttle.speed * 2);
+      var video = $('monitor-video');
+      if (video) { try { video.playbackRate = state.shuttle.speed; } catch (e) {} }
+      state.shuttle.direction = 1;
+      showToast('Play ' + state.shuttle.speed + '\\u00D7');
+      return;
+    }
+    shuttleStop();
+    state.shuttle.direction = 1;
+    state.shuttle.speed = 1;
+    togglePlay();
+  }
+
+  function shuttleBackward() {
+    if (state.historyView) return;
+    if (state.playing) stopPlayback(false);
+    if (state.shuttle.direction === -1) state.shuttle.speed = Math.min(8, state.shuttle.speed * 2);
+    else shuttleStop();
+    state.shuttle.direction = -1;
+    state.shuttle.speed = state.shuttle.speed || 1;
+    if (state.shuttle.timer) clearInterval(state.shuttle.timer);
+    var step = function () {
+      if (!state.snapshot) { shuttleStop(); return; }
+      var delta = Math.max(1, Math.round(fpsNumber() * state.shuttle.speed * 0.15));
+      state.playhead = Math.max(0, state.playhead - delta);
+      updatePlayheadDom(true);
+      $('timecode').textContent = timecode(state.playhead);
+      if (state.playhead <= 0) {
+        shuttleStop();
+        scheduleStill(0);
+      }
+    };
+    state.shuttle.timer = setInterval(step, 60);
+    showToast('Shuttle back ' + state.shuttle.speed + '\\u00D7');
+  }
+
+  function toggleMute() {
+    state.previewMuted = !state.previewMuted;
+    layout.muted = state.previewMuted;
+    saveLayout();
+    applyMuteState();
+  }
+
+  function bindTransportKeys() {
+    document.addEventListener('keydown', function (event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      var key = event.key;
+      if (key === ' ' || key === 'Spacebar') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.historyView) return;
+        togglePlay();
+      } else if (key === 'ArrowLeft') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.playing) stopPlayback(false);
+        setPlayhead(state.playhead - 1, true);
+      } else if (key === 'ArrowRight') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.playing) stopPlayback(false);
+        setPlayhead(state.playhead + 1, true);
+      } else if (key === 'Home') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.playing) stopPlayback(false);
+        setPlayhead(0, true);
+      } else if (key === 'End') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.playing) stopPlayback(false);
+        setPlayhead(Math.max(0, currentDuration() - 1), true);
+      } else if (key === 'j' || key === 'J') {
+        event.preventDefault();
+        shuttleBackward();
+      } else if (key === 'k' || key === 'K') {
+        event.preventDefault();
+        shuttleStop();
+        if (state.playing) stopPlayback(true);
+      } else if (key === 'l' || key === 'L') {
+        event.preventDefault();
+        shuttleForward();
+      } else if (key === 'm' || key === 'M') {
+        event.preventDefault();
+        toggleMute();
+      }
+    });
   }
 
   function bindControls() {
@@ -1321,12 +2340,49 @@ export const STUDIO_JS = `(function () {
     $('btn-zoom-in').addEventListener('click', function () { setZoom(state.pixelsPerSecond * 1.25); });
     $('btn-zoom-out').addEventListener('click', function () { setZoom(state.pixelsPerSecond / 1.25); });
     $('quality-select').addEventListener('change', function () { stopPlayback(true); });
-    $('btn-mute').addEventListener('click', function () {
-      state.previewMuted = !state.previewMuted;
-      layout.muted = state.previewMuted;
-      saveLayout();
-      applyMuteState();
+    $('btn-mute').addEventListener('click', toggleMute);
+    $('history-slider').addEventListener('input', function (event) {
+      var list = state.history.revisions || [];
+      var index = Number(event.target.value);
+      if (list[index]) viewRevision(list[index].revision, true);
     });
+    $('btn-live').addEventListener('click', returnToLive);
+    $('history-pin').addEventListener('change', function (event) {
+      if (state.historyView) state.historyView.pinned = !!event.target.checked;
+    });
+    $('ghost-close').addEventListener('click', function () {
+      state.ghost = null;
+      renderActivity();
+      if (state.snapshot) renderTimeline(null, null);
+    });
+    $('ghost-slider').addEventListener('input', function (event) {
+      if (!state.ghost) return;
+      state.ghost.mix = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+      applyGhostMix();
+    });
+    $('activity-feed').addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('[data-see-prev]') : null;
+      if (!button) return;
+      var revision = Number(button.getAttribute('data-see-prev'));
+      var entryId = button.getAttribute('data-entry-id');
+      if (isFinite(revision) && revision > 0) toggleGhostForEntry(revision, entryId);
+    });
+    $('chat-target-clear').addEventListener('click', clearSelection);
+    $('timecode').addEventListener('click', function () { if (state.snapshot) selectFrame(state.playhead); });
+    $('monitor-frame').addEventListener('click', function () { if (state.snapshot) selectFrame(state.playhead); });
+    $('jobs-list').addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('[data-verify-job]') : null;
+      if (button) requestVerify(button.getAttribute('data-verify-job'));
+    });
+    $('offscreen-indicator').addEventListener('click', function () {
+      var frame = Number(this.getAttribute('data-frame'));
+      if (!isFinite(frame)) return;
+      var viewport = $('timeline-viewport');
+      var x = frame * pxPerFrame();
+      viewport.scrollLeft = Math.max(0, x - viewport.clientWidth / 3);
+      updateAgentIndicator();
+    });
+    bindTransportKeys();
     bindScrubbing();
   }
 

@@ -82,6 +82,20 @@ function sameEditableState(leftJson: string, rightJson: string): boolean {
   return normalize(leftJson) === normalize(rightJson);
 }
 
+export interface ProjectRevisionSummary {
+  readonly revision: number;
+  readonly parentRevision: number | null;
+  readonly operation: string;
+  readonly assistantId: string;
+  readonly createdAt: string;
+}
+
+export interface ProjectCheckpointSummary {
+  readonly name: string;
+  readonly revision: number;
+  readonly createdAt: string;
+}
+
 export class ProjectStore {
   readonly root: string;
   readonly projectPath: string;
@@ -283,6 +297,65 @@ export class ProjectStore {
       )
       .run(result.revision, row.token);
     return result;
+  }
+
+  listRevisions(limit = 200): ProjectRevisionSummary[] {
+    const bounded = Math.max(1, Math.min(1000, Math.floor(limit)));
+    const rows = this.#database
+      .prepare(
+        `SELECT revision, parent_revision, operation, assistant_id, created_at
+         FROM revisions ORDER BY revision DESC LIMIT ?`,
+      )
+      .all(bounded) as unknown as {
+      readonly revision: number;
+      readonly parent_revision: number | null;
+      readonly operation: string;
+      readonly assistant_id: string;
+      readonly created_at: string;
+    }[];
+    return rows
+      .map((row) => ({
+        revision: row.revision,
+        parentRevision: row.parent_revision,
+        operation: row.operation,
+        assistantId: row.assistant_id,
+        createdAt: row.created_at,
+      }))
+      .reverse();
+  }
+
+  projectAtRevision(revision: number): Project | null {
+    if (!Number.isSafeInteger(revision) || revision < 0) return null;
+    const row = this.#database
+      .prepare('SELECT project_json FROM revisions WHERE revision = ?')
+      .get(revision) as { readonly project_json: string } | undefined;
+    if (row === undefined) return null;
+    return deserializeProject(row.project_json);
+  }
+
+  listCheckpoints(): ProjectCheckpointSummary[] {
+    const rows = this.#database
+      .prepare(
+        'SELECT name, revision, created_at FROM checkpoints ORDER BY created_at ASC, name ASC',
+      )
+      .all() as unknown as {
+      readonly name: string;
+      readonly revision: number;
+      readonly created_at: string;
+    }[];
+    return rows.map((row) => ({
+      name: row.name,
+      revision: row.revision,
+      createdAt: row.created_at,
+    }));
+  }
+
+  projectAtCheckpoint(name: string): Project | null {
+    const row = this.#database
+      .prepare('SELECT project_json FROM checkpoints WHERE name = ?')
+      .get(name) as { readonly project_json: string } | undefined;
+    if (row === undefined) return null;
+    return deserializeProject(row.project_json);
   }
 
   getCachedProbe(sha256: string, probeVersion: string): string | null {

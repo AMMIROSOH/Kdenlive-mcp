@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import {
   createServer,
   type IncomingMessage,
@@ -9,7 +10,7 @@ import {
 import { MeltBusyError } from '@kdenlive-mcp/render-core';
 
 import { STUDIO_CSS, STUDIO_HTML, STUDIO_JS } from './studio-ui.js';
-import type { StudioServerEvent } from './studio-events.js';
+import type { StudioChatTarget, StudioServerEvent } from './studio-events.js';
 import type { WorkspaceService } from './workspace.js';
 
 export interface StudioServerOptions {
@@ -131,6 +132,61 @@ function integerParam(
   if (!Number.isSafeInteger(value) || value < bounds.min || value > bounds.max)
     return null;
   return value;
+}
+
+function historySelector(url: URL): {
+  readonly revision?: number;
+  readonly checkpoint?: string;
+} | null {
+  const checkpoint = url.searchParams.get('checkpoint');
+  const revisionRaw = url.searchParams.get('revision');
+  if (checkpoint !== null && checkpoint.length > 0) {
+    if (checkpoint.length > 200) return null;
+    return { checkpoint };
+  }
+  if (revisionRaw !== null) {
+    if (!/^\d+$/u.test(revisionRaw)) return null;
+    const revision = Number(revisionRaw);
+    if (!Number.isSafeInteger(revision) || revision < 0) return null;
+    return { revision };
+  }
+  return {};
+}
+
+function parseChatTarget(value: unknown): StudioChatTarget | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object') throw new RangeError('Invalid target');
+  const record = value as Record<string, unknown>;
+  const kind = record.kind;
+  if (kind !== 'clip' && kind !== 'frame')
+    throw new RangeError('Target kind must be clip or frame');
+  const clipId =
+    kind === 'clip' &&
+    typeof record.clipId === 'string' &&
+    record.clipId.length > 0
+      ? record.clipId.slice(0, 100)
+      : null;
+  if (kind === 'clip' && clipId === null)
+    throw new RangeError('Clip target requires clipId');
+  const frame = record.frame;
+  if (
+    typeof frame !== 'number' ||
+    !Number.isSafeInteger(frame) ||
+    frame < 0 ||
+    frame > 10_000_000
+  )
+    throw new RangeError('Target frame is invalid');
+  const timecode =
+    typeof record.timecode === 'string' && record.timecode.length <= 32
+      ? record.timecode
+      : '';
+  const label =
+    typeof record.label === 'string' && record.label.length > 0
+      ? record.label.slice(0, 160)
+      : kind === 'clip'
+        ? 'clip'
+        : `frame ${String(frame)}`;
+  return { kind, clipId, frame, timecode, label };
 }
 
 function errorCode(error: unknown): string {
@@ -285,12 +341,25 @@ export async function startStudioServer(
         typeof record.projectId === 'string' && record.projectId.length > 0
           ? record.projectId
           : undefined;
+      let target: StudioChatTarget | null;
+      try {
+        target = parseChatTarget(record.target);
+      } catch (error) {
+        sendError(
+          res,
+          400,
+          'INVALID_TARGET',
+          error instanceof Error ? error.message : 'Invalid target',
+        );
+        return;
+      }
       try {
         const message = workspace.studioPostMessage({
           text,
           ...(projectIdValue === undefined
             ? {}
             : { projectId: projectIdValue }),
+          ...(target === null ? {} : { target }),
         });
         sendJson(res, 201, { ok: true, message });
       } catch (error) {
@@ -358,6 +427,269 @@ export async function startStudioServer(
       });
       return;
     }
+    if (pathname === '/api/revisions') {
+      const projectId =
+        url.searchParams.get('projectId') ??
+        workspace.events.state().selectedProjectId;
+      if (projectId === null) {
+        sendJson(res, 200, {
+          ok: true,
+          projectId: null,
+          currentRevision: null,
+          revisions: [],
+          checkpoints: [],
+        });
+        return;
+      }
+      try {
+        sendJson(res, 200, {
+          ok: true,
+          ...workspace.studioRevisions(projectId),
+        });
+      } catch (error) {
+        sendError(
+          res,
+          404,
+          'PROJECT_NOT_FOUND',
+          error instanceof Error ? error.message : 'Project not found',
+        );
+      }
+      return;
+    }
+    if (pathname === '/api/snapshot') {
+      const projectId =
+        url.searchParams.get('projectId') ??
+        workspace.events.state().selectedProjectId;
+      const selector = historySelector(url);
+      if (projectId === null || selector === null) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and a valid revision or checkpoint are required',
+        );
+        return;
+      }
+      try {
+        sendJson(res, 200, {
+          ok: true,
+          ...workspace.studioSnapshotAt(projectId, selector),
+        });
+      } catch (error) {
+        sendError(res, 404, 'SNAPSHOT_NOT_FOUND', 'Snapshot not found');
+      }
+      return;
+    }
+    if (pathname === '/api/inspector') {
+      const projectId = url.searchParams.get('projectId');
+      const clipId = url.searchParams.get('clipId');
+      if (
+        projectId === null ||
+        clipId === null ||
+        clipId.length === 0 ||
+        clipId.length > 100
+      ) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and clipId are required',
+        );
+        return;
+      }
+      try {
+        sendJson(res, 200, {
+          ok: true,
+          projectId,
+          detail: workspace.studioClipDetail(projectId, clipId),
+        });
+      } catch (error) {
+        sendError(
+          res,
+          error instanceof RangeError ? 404 : 400,
+          error instanceof RangeError ? 'CLIP_NOT_FOUND' : 'PROJECT_NOT_FOUND',
+          error instanceof RangeError
+            ? 'Clip not found'
+            : 'Project is not open',
+        );
+      }
+      return;
+    }
+    if (pathname === '/api/asset/thumbnail') {
+      const projectId = url.searchParams.get('projectId');
+      const assetId = url.searchParams.get('assetId');
+      const width = integerParam(url, 'width', { min: 64, max: 640 }) ?? 160;
+      if (
+        projectId === null ||
+        assetId === null ||
+        assetId.length === 0 ||
+        assetId.length > 100
+      ) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and assetId are required',
+        );
+        return;
+      }
+      try {
+        const thumbnail = await workspace.studioAssetThumbnail({
+          projectId,
+          assetId,
+          width,
+        });
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'content-type': thumbnail.contentType,
+          'content-length': thumbnail.bytes.length,
+          'cache-control': 'no-store',
+        });
+        res.end(thumbnail.bytes);
+      } catch (error) {
+        sendError(
+          res,
+          error instanceof RangeError
+            ? 400
+            : error instanceof MeltBusyError
+              ? 503
+              : 502,
+          error instanceof RangeError ? 'INVALID_REQUEST' : 'MEDIA_UNAVAILABLE',
+          error instanceof RangeError
+            ? 'Asset is not available for a thumbnail'
+            : 'Thumbnail unavailable',
+        );
+      }
+      return;
+    }
+    if (pathname === '/api/waveform') {
+      const projectId = url.searchParams.get('projectId');
+      const assetId = url.searchParams.get('assetId');
+      const points = integerParam(url, 'points', { min: 64, max: 2000 }) ?? 400;
+      if (
+        projectId === null ||
+        assetId === null ||
+        assetId.length === 0 ||
+        assetId.length > 100
+      ) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and assetId are required',
+        );
+        return;
+      }
+      try {
+        sendJson(res, 200, {
+          ok: true,
+          waveform: await workspace.studioAssetWaveform({
+            projectId,
+            assetId,
+            points,
+          }),
+        });
+      } catch (error) {
+        sendError(
+          res,
+          error instanceof RangeError ? 400 : 502,
+          error instanceof RangeError ? 'INVALID_REQUEST' : 'MEDIA_UNAVAILABLE',
+          error instanceof RangeError
+            ? 'Asset has no analysable audio'
+            : 'Waveform unavailable',
+        );
+      }
+      return;
+    }
+    if (pathname === '/api/job/verify') {
+      const projectId = url.searchParams.get('projectId');
+      const jobId = url.searchParams.get('jobId');
+      if (
+        projectId === null ||
+        jobId === null ||
+        jobId.length === 0 ||
+        jobId.length > 100
+      ) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and jobId are required',
+        );
+        return;
+      }
+      try {
+        const report = await workspace.studioVerifyJobAsync(projectId, jobId);
+        sendJson(res, 200, { ok: true, projectId, jobId, ...report });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Verification unavailable';
+        sendError(
+          res,
+          message.includes('not found')
+            ? 404
+            : error instanceof RangeError
+              ? 400
+              : 502,
+          error instanceof RangeError
+            ? 'INVALID_REQUEST'
+            : message.includes('not found')
+              ? 'JOB_NOT_FOUND'
+              : 'VERIFICATION_FAILED',
+          message,
+        );
+      }
+      return;
+    }
+    if (pathname === '/api/job/output') {
+      const projectId = url.searchParams.get('projectId');
+      const jobId = url.searchParams.get('jobId');
+      if (
+        projectId === null ||
+        jobId === null ||
+        jobId.length === 0 ||
+        jobId.length > 100
+      ) {
+        sendError(
+          res,
+          400,
+          'INVALID_REQUEST',
+          'projectId and jobId are required',
+        );
+        return;
+      }
+      try {
+        const artifact = await workspace.studioJobArtifact(projectId, jobId);
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'content-type': artifact.contentType,
+          'content-length': artifact.size,
+          'cache-control': 'no-store',
+          'content-disposition': `inline; filename="${artifact.name.replaceAll('"', '')}"`,
+        });
+        const stream = createReadStream(artifact.path);
+        stream.on('error', () => {
+          if (!res.destroyed) res.destroy();
+        });
+        stream.pipe(res);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Output unavailable';
+        sendError(
+          res,
+          message.includes('not found')
+            ? 404
+            : message.includes('not ready')
+              ? 409
+              : 502,
+          message.includes('not found')
+            ? 'JOB_NOT_FOUND'
+            : 'OUTPUT_UNAVAILABLE',
+          message,
+        );
+      }
+      return;
+    }
     if (pathname === '/api/events') {
       const projectId = url.searchParams.get('projectId') ?? undefined;
       res.writeHead(200, {
@@ -407,7 +739,8 @@ export async function startStudioServer(
         max: 10_000_000,
       });
       const width = integerParam(url, 'width', { min: 160, max: 1920 }) ?? 960;
-      if (projectId === null || frame === null) {
+      const selector = historySelector(url);
+      if (projectId === null || frame === null || selector === null) {
         sendError(
           res,
           400,
@@ -427,6 +760,7 @@ export async function startStudioServer(
           frame,
           width,
           signal: abort.signal,
+          ...selector,
         });
         if (res.destroyed || res.writableEnded) return;
         res.writeHead(200, {
@@ -463,11 +797,13 @@ export async function startStudioServer(
       const end = integerParam(url, 'end', { min: 1, max: 10_000_000 });
       const qualityRaw = url.searchParams.get('quality');
       const quality = qualityRaw === '720p' ? '720p' : '480p';
+      const selector = historySelector(url);
       if (
         projectId === null ||
         start === null ||
         end === null ||
-        end <= start
+        end <= start ||
+        selector === null
       ) {
         sendError(
           res,
@@ -489,6 +825,7 @@ export async function startStudioServer(
           end,
           quality,
           signal: abort.signal,
+          ...selector,
         });
         if (res.destroyed || res.writableEnded) return;
         res.writeHead(200, {

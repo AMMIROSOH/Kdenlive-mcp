@@ -3,6 +3,7 @@ import { framesToTimecode } from './frame-math.js';
 import type {
   Asset,
   Caption,
+  Keyframe,
   Marker,
   Project,
   TextOverlay,
@@ -95,6 +96,157 @@ export interface StudioAsset {
   readonly id: string;
   readonly name: string;
   readonly kind: Asset['kind'];
+  readonly durationFrames: number | null;
+  readonly durationSeconds: number | null;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly used: boolean;
+  readonly clipCount: number;
+}
+
+export interface StudioKeyframe {
+  readonly frame: number;
+  readonly value: number | string | boolean;
+  readonly interpolation: 'linear' | 'hold' | 'smooth';
+}
+
+export interface StudioEffectDetail {
+  readonly id: string;
+  readonly service: string;
+  readonly enabled: boolean;
+  readonly parameters: Readonly<Record<string, number | string | boolean>>;
+  readonly keyframes: Readonly<Record<string, readonly StudioKeyframe[]>>;
+}
+
+export interface StudioClipDetail {
+  readonly id: string;
+  readonly name: string;
+  readonly trackId: string;
+  readonly trackName: string;
+  readonly trackKind: 'video' | 'audio';
+  readonly component: StudioClipComponent;
+  readonly assetId: string;
+  readonly timing: {
+    readonly start: number;
+    readonly end: number;
+    readonly duration: number;
+    readonly sourceIn: number;
+    readonly sourceOut: number;
+    readonly speed: {
+      readonly numerator: number;
+      readonly denominator: number;
+    };
+  };
+  readonly properties: {
+    readonly opacity: number;
+    readonly transform: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+      readonly rotation: number;
+    };
+    readonly crop: {
+      readonly top: number;
+      readonly right: number;
+      readonly bottom: number;
+      readonly left: number;
+    };
+    readonly audio: {
+      readonly volume: number;
+      readonly pan: number;
+      readonly muted: boolean;
+    };
+    readonly linkedClipIds: readonly string[];
+  };
+  readonly source: {
+    readonly id: string;
+    readonly name: string;
+    readonly kind: Asset['kind'];
+    readonly durationFrames: number | null;
+    readonly durationSeconds: number | null;
+    readonly width: number | null;
+    readonly height: number | null;
+    readonly hasAudio: boolean;
+    readonly codec: string | null;
+  };
+  readonly effects: readonly StudioEffectDetail[];
+  readonly propertyKeyframes: Readonly<
+    Record<string, readonly StudioKeyframe[]>
+  >;
+}
+
+function copyKeyframes(
+  record: Readonly<Record<string, readonly Keyframe[]>>,
+): Record<string, StudioKeyframe[]> {
+  const result: Record<string, StudioKeyframe[]> = {};
+  for (const [name, list] of Object.entries(record)) {
+    result[name] = list.map((keyframe) => ({
+      frame: keyframe.frame,
+      value: keyframe.value,
+      interpolation: keyframe.interpolation,
+    }));
+  }
+  return result;
+}
+
+export function buildStudioClipDetail(
+  project: Project,
+  clipId: string,
+): StudioClipDetail | null {
+  const assetsById = new Map(project.assets.map((asset) => [asset.id, asset]));
+  for (const track of project.tracks) {
+    const clip = track.clips.find((candidate) => candidate.id === clipId);
+    if (clip === undefined) continue;
+    const asset = assetsById.get(clip.assetId);
+    const component = clipComponent(asset, track.kind);
+    const duration = clipDuration(clip);
+    return {
+      id: clip.id,
+      name: clip.name,
+      trackId: track.id,
+      trackName: track.name,
+      trackKind: track.kind,
+      component,
+      assetId: clip.assetId,
+      timing: {
+        start: clip.timelineStart,
+        end: clip.timelineStart + duration,
+        duration,
+        sourceIn: clip.sourceIn,
+        sourceOut: clip.sourceOut,
+        speed: { ...clip.speed },
+      },
+      properties: {
+        opacity: clip.opacity,
+        transform: { ...clip.transform },
+        crop: { ...clip.crop },
+        audio: { ...clip.audio },
+        linkedClipIds: [...clip.linkedClipIds],
+      },
+      source: {
+        id: clip.assetId,
+        name: asset?.name ?? clip.assetId,
+        kind: asset?.kind ?? 'video',
+        durationFrames: asset?.probe.durationFrames ?? null,
+        durationSeconds: asset?.probe.durationSeconds ?? null,
+        width: asset?.probe.video?.width ?? null,
+        height: asset?.probe.video?.height ?? null,
+        hasAudio:
+          asset?.probe.audio !== null && asset?.probe.audio !== undefined,
+        codec: asset?.probe.video?.codec ?? asset?.probe.audio?.codec ?? null,
+      },
+      effects: clip.effects.map((effect) => ({
+        id: effect.id,
+        service: effect.service,
+        enabled: effect.enabled,
+        parameters: { ...effect.parameters },
+        keyframes: copyKeyframes(effect.keyframes),
+      })),
+      propertyKeyframes: copyKeyframes(clip.propertyKeyframes),
+    };
+  }
+  return null;
 }
 
 export interface StudioSnapshot {
@@ -243,8 +395,15 @@ export function buildStudioSnapshot(project: Project): StudioSnapshot {
     }),
   }));
   let duration = 0;
+  const assetClipCounts = new Map<string, number>();
   for (const track of tracks) {
-    for (const clip of track.clips) duration = Math.max(duration, clip.end);
+    for (const clip of track.clips) {
+      duration = Math.max(duration, clip.end);
+      assetClipCounts.set(
+        clip.assetId,
+        (assetClipCounts.get(clip.assetId) ?? 0) + 1,
+      );
+    }
   }
   for (const text of project.texts) duration = Math.max(duration, text.end);
   for (const caption of project.captions)
@@ -293,11 +452,20 @@ export function buildStudioSnapshot(project: Project): StudioSnapshot {
       text: text.text,
       style: { ...text.style },
     })),
-    assets: project.assets.map((asset) => ({
-      id: asset.id,
-      name: asset.name,
-      kind: asset.kind,
-    })),
+    assets: project.assets.map((asset) => {
+      const clipCount = assetClipCounts.get(asset.id) ?? 0;
+      return {
+        id: asset.id,
+        name: asset.name,
+        kind: asset.kind,
+        durationFrames: asset.probe.durationFrames,
+        durationSeconds: asset.probe.durationSeconds,
+        width: asset.probe.video?.width ?? null,
+        height: asset.probe.video?.height ?? null,
+        used: clipCount > 0,
+        clipCount,
+      };
+    }),
   };
 }
 

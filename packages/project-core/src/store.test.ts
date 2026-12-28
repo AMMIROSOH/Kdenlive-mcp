@@ -61,6 +61,35 @@ describe('ProjectStore', () => {
     reopened.close();
   });
 
+  it('lists and reads revisions and checkpoints without mutating state', async () => {
+    const root = temporaryRoot('readonly-history');
+    const store = await ProjectStore.create(root, createProject('Read one'));
+    const revision = await store.mutate(
+      (project) => ({ ...project, name: 'Read two' }),
+      {
+        expectedRevision: 0,
+        assistantId: 'a',
+        operation: 'rename',
+      },
+    );
+    store.createCheckpoint('after-rename');
+    const current = store.getProject();
+    const summaries = store.listRevisions();
+    expect(summaries.map((entry) => entry.revision)).toEqual([0, 1]);
+    expect(summaries[1]?.operation).toBe('rename');
+    expect(store.projectAtRevision(0)?.name).toBe('Read one');
+    expect(store.projectAtRevision(1)?.name).toBe('Read two');
+    expect(store.projectAtRevision(99)).toBeNull();
+    expect(store.listCheckpoints()).toEqual([
+      expect.objectContaining({ name: 'after-rename', revision: 1 }),
+    ]);
+    expect(store.projectAtCheckpoint('after-rename')?.name).toBe('Read two');
+    expect(store.projectAtCheckpoint('missing')).toBeNull();
+    expect(store.getProject().revision).toBe(revision.revision);
+    expect(store.getProject().name).toBe(current.name);
+    store.close();
+  });
+
   it('supports checkpoint restore and assistant-scoped undo/redo', async () => {
     const root = temporaryRoot('history');
     const store = await ProjectStore.create(root, createProject('One'));

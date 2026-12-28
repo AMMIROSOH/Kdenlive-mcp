@@ -432,6 +432,246 @@ describe('studio server and mailbox', () => {
     sse.close();
   });
 
+  it('serves read-only revision time machine, inspector errors, targeted chat context, and verify guards', async () => {
+    const { base, client, root } = await fixture();
+    const projectId = await createProject(base, root, client, 'wave2-project');
+    const track = envelope(
+      await client.callTool({
+        name: 'timeline_add_track',
+        arguments: {
+          projectId,
+          expectedRevision: 0,
+          kind: 'video',
+          name: 'V1',
+        },
+      }),
+    );
+    expect(track.ok).toBe(true);
+    const marker = envelope(
+      await client.callTool({
+        name: 'marker_edit',
+        arguments: {
+          projectId,
+          expectedRevision: 1,
+          action: 'add',
+          items: [
+            { frame: 25, kind: 'marker', label: 'Cut', color: '#3daee9' },
+          ],
+        },
+      }),
+    );
+    expect(marker.ok).toBe(true);
+    const checkpoint = envelope(
+      await client.callTool({
+        name: 'project_checkpoint',
+        arguments: { projectId, name: 'v2' },
+      }),
+    );
+    expect(checkpoint.ok).toBe(true);
+    const text = envelope(
+      await client.callTool({
+        name: 'text_edit',
+        arguments: {
+          projectId,
+          expectedRevision: 2,
+          action: 'add',
+          items: [
+            {
+              start: 0,
+              end: 30,
+              text: 'After checkpoint',
+              style: {
+                preset: 'title',
+                fontFamily: 'Noto Sans',
+                fontSize: 32,
+                color: '#ffffffff',
+                backgroundColor: '#00000000',
+                x: 0.1,
+                y: 0.1,
+                width: 0.8,
+                height: 0.2,
+                horizontalAlign: 'center',
+                verticalAlign: 'middle',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(text.ok).toBe(true);
+
+    const historyResponse = await fetch(
+      withToken(base, `/api/revisions?projectId=${projectId}`),
+    );
+    expect(historyResponse.status).toBe(200);
+    const history = (await historyResponse.json()) as {
+      ok: boolean;
+      currentRevision: number;
+      revisions: { revision: number; summary: string }[];
+      checkpoints: { name: string; revision: number }[];
+    };
+    expect(history.currentRevision).toBe(3);
+    expect(history.revisions.map((entry) => entry.revision)).toEqual([
+      0, 1, 2, 3,
+    ]);
+    expect(history.checkpoints).toEqual([
+      expect.objectContaining({ name: 'v2', revision: 2 }),
+    ]);
+    const oldSnapshot = (await (
+      await fetch(
+        withToken(base, `/api/snapshot?projectId=${projectId}&revision=1`),
+      )
+    ).json()) as {
+      ok: boolean;
+      snapshot: { revision: number; markers: unknown[]; texts: unknown[] };
+      diff: { gesture: string };
+    };
+    expect(oldSnapshot.ok).toBe(true);
+    expect(oldSnapshot.snapshot.revision).toBe(1);
+    expect(oldSnapshot.snapshot.markers).toHaveLength(0);
+    expect(oldSnapshot.snapshot.texts).toHaveLength(0);
+    expect(oldSnapshot.diff.gesture).toBe('track');
+    const checkpointSnapshot = (await (
+      await fetch(
+        withToken(base, `/api/snapshot?projectId=${projectId}&checkpoint=v2`),
+      )
+    ).json()) as {
+      ok: boolean;
+      revision: number;
+      checkpoint: string;
+      snapshot: { markers: unknown[]; texts: unknown[] };
+    };
+    expect(checkpointSnapshot.revision).toBe(2);
+    expect(checkpointSnapshot.checkpoint).toBe('v2');
+    expect(checkpointSnapshot.snapshot.markers).toHaveLength(1);
+    expect(checkpointSnapshot.snapshot.texts).toHaveLength(0);
+    expect(
+      (
+        await fetch(
+          withToken(base, `/api/snapshot?projectId=${projectId}&revision=999`),
+        )
+      ).status,
+    ).toBe(404);
+    expect(JSON.stringify(history)).not.toContain(root);
+    expect(JSON.stringify(oldSnapshot)).not.toContain(root);
+
+    expect(
+      (await fetch(withToken(base, `/api/inspector?projectId=${projectId}`)))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await fetch(
+          withToken(
+            base,
+            `/api/inspector?projectId=${projectId}&clipId=missing`,
+          ),
+        )
+      ).status,
+    ).toBe(404);
+
+    const targeted = await fetch(withToken(base, '/api/chat'), {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer studio-secret',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: 'Look at this frame',
+        projectId,
+        target: {
+          kind: 'frame',
+          frame: 25,
+          timecode: '00:00:01:00',
+          label: 'frame 25',
+        },
+      }),
+    });
+    expect(targeted.status).toBe(201);
+    const targetedBody = (await targeted.json()) as {
+      message: {
+        target: { kind: string; frame: number };
+        context: string;
+      };
+    };
+    expect(targetedBody.message.target).toMatchObject({
+      kind: 'frame',
+      frame: 25,
+    });
+    expect(targetedBody.message.context).toContain('frame 25');
+    expect(targetedBody.message.context).toContain(projectId);
+    const waited = envelope<{
+      messages: {
+        text: string;
+        target: { kind: string; frame: number } | null;
+        context: string | null;
+      }[];
+    }>(
+      await client.callTool({
+        name: 'studio_wait',
+        arguments: { projectId, timeoutSeconds: 5 },
+      }),
+    );
+    expect(waited.data?.messages[0]?.target).toMatchObject({
+      kind: 'frame',
+      frame: 25,
+    });
+    expect(waited.data?.messages[0]?.context).toContain('frame 25');
+    const invalidTarget = await fetch(withToken(base, '/api/chat'), {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer studio-secret',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: 'Bad target',
+        projectId,
+        target: { kind: 'clip', clipId: null, frame: 0 },
+      }),
+    });
+    expect(invalidTarget.status).toBe(400);
+
+    expect(
+      (
+        await fetch(
+          withToken(
+            base,
+            `/api/job/verify?projectId=${projectId}&jobId=missing`,
+          ),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await fetch(
+          withToken(
+            base,
+            `/api/job/output?projectId=${projectId}&jobId=missing`,
+          ),
+        )
+      ).status,
+    ).toBe(404);
+    for (const route of [
+      `/api/revisions?projectId=${projectId}`,
+      `/api/snapshot?projectId=${projectId}&revision=1`,
+      `/api/inspector?projectId=${projectId}&clipId=x`,
+      `/api/asset/thumbnail?projectId=${projectId}&assetId=x`,
+      `/api/waveform?projectId=${projectId}&assetId=x`,
+      `/api/job/verify?projectId=${projectId}&jobId=x`,
+      `/api/job/output?projectId=${projectId}&jobId=x`,
+    ]) {
+      const response = await fetch(withToken(base, route), {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer studio-secret',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+      expect(response.status).toBe(405);
+    }
+  });
+
   it('runs a scripted agent session end to end without HTTP mutations', async () => {
     const { base, client, workspace, root } = await fixture();
     const before = (await (

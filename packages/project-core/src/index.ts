@@ -58,6 +58,8 @@ export {
   UndoConflictError,
   type MutationOptions,
   type MutationResult,
+  type ProjectCheckpointSummary,
+  type ProjectRevisionSummary,
 } from './store.js';
 export {
   FfprobeRunner,
@@ -144,6 +146,7 @@ export {
 } from './caption-workflow.js';
 export {
   STUDIO_CLIP_COLORS,
+  buildStudioClipDetail,
   buildStudioSnapshot,
   describeOperation,
   diffStudioSnapshots,
@@ -152,8 +155,11 @@ export {
   type StudioChip,
   type StudioClip,
   type StudioClipComponent,
+  type StudioClipDetail,
   type StudioDiff,
+  type StudioEffectDetail,
   type StudioGesture,
+  type StudioKeyframe,
   type StudioMarker,
   type StudioSnapshot,
   type StudioText,

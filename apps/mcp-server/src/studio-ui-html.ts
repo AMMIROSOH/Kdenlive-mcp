@@ -52,7 +52,41 @@ export const STUDIO_HTML = `<!doctype html>
     </div>
   </header>
 
+  <div class="history-bar" id="history-bar">
+    <span class="hb-title">History</span>
+    <button id="btn-live" class="tiny-btn live-return" hidden>&#9679; Return to live</button>
+    <span id="history-banner" class="history-banner" hidden></span>
+    <input id="history-slider" class="history-slider" type="range" min="0" max="0" value="0" aria-label="Revision time machine">
+    <span id="history-readout" class="history-readout">rev –</span>
+    <span id="history-checkpoints" class="history-checkpoints"></span>
+    <label class="pin-label" title="Stay on this revision when the agent creates new ones"><input type="checkbox" id="history-pin"> Pin</label>
+  </div>
+
   <div class="k-main">
+    <div class="left-dock" id="left-dock">
+      <section class="panel bin-panel" data-panel="bin" data-name="Project Bin">
+        <div class="panel-titlebar">
+          <span class="panel-title">Project Bin</span>
+          <span class="panel-meta" id="bin-meta"></span>
+          <button class="panel-collapse" data-collapse="bin" title="Collapse Project Bin" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="panel-content">
+          <div class="bin-grid" id="bin-grid"></div>
+        </div>
+      </section>
+      <div class="splitter splitter-h" data-split="bin" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click to reset"></div>
+      <section class="panel inspector-panel" data-panel="inspector" data-name="Clip Inspector">
+        <div class="panel-titlebar">
+          <span class="panel-title">Clip Inspector</span>
+          <span class="panel-meta" id="inspector-meta"></span>
+          <button class="panel-collapse" data-collapse="inspector" title="Collapse Clip Inspector" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="panel-content">
+          <div class="inspector-body" id="inspector-body"></div>
+        </div>
+      </section>
+    </div>
+    <div class="splitter splitter-v" data-split="dock" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
     <section class="panel monitor-panel" data-panel="monitor" data-name="Project Monitor">
       <div class="panel-titlebar">
         <span class="panel-title">Project Monitor</span>
@@ -113,9 +147,27 @@ export const STUDIO_HTML = `<!doctype html>
         <div class="panel-content">
           <div class="chat-messages" id="chat-messages"></div>
           <form class="chat-form" id="chat-form">
-            <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message the agent while it edits…"></textarea>
+            <div class="chat-input-wrap">
+              <div id="chat-target-chip" class="chat-target-chip" hidden>
+                <span class="target-dot"></span>
+                <span id="chat-target-label"></span>
+                <button id="chat-target-clear" type="button" title="Clear pointer" aria-label="Clear pointer">&times;</button>
+              </div>
+              <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message the agent while it edits…"></textarea>
+            </div>
             <button type="submit" class="send-btn">Send</button>
           </form>
+        </div>
+      </section>
+      <div class="splitter splitter-h" data-split="jobs" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click to reset"></div>
+      <section class="panel jobs-panel" data-panel="jobs" data-name="Render Queue">
+        <div class="panel-titlebar">
+          <span class="panel-title">Render Queue</span>
+          <span class="panel-meta" id="jobs-count"></span>
+          <button class="panel-collapse" data-collapse="jobs" title="Collapse Render Queue" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="panel-content">
+          <div class="jobs-list" id="jobs-list"></div>
         </div>
       </section>
     </aside>
@@ -137,6 +189,14 @@ export const STUDIO_HTML = `<!doctype html>
       <button class="panel-collapse" data-collapse="timeline" title="Collapse Timeline" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="panel-content">
+      <div class="ghost-bar" id="ghost-bar" hidden>
+        <span class="ghost-dot"></span>
+        <span id="ghost-label"></span>
+        <input id="ghost-slider" type="range" min="0" max="100" value="50" aria-label="Compare previous and current revision">
+        <span class="ghost-ends">previous</span>
+        <span class="ghost-ends">current</span>
+        <button id="ghost-close" class="tiny-btn" type="button" title="Close ghost overlay">&times;</button>
+      </div>
       <div class="timeline-body">
         <div class="timeline-heads" id="timeline-heads"></div>
         <div class="timeline-viewport" id="timeline-viewport">
@@ -149,6 +209,7 @@ export const STUDIO_HTML = `<!doctype html>
           </div>
         </div>
       </div>
+      <button id="offscreen-indicator" class="offscreen-indicator" hidden type="button"></button>
       <div class="jobs-bar" id="jobs-bar"></div>
     </div>
   </section>
