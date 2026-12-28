@@ -1169,18 +1169,18 @@ export class WorkspaceService {
         (targetWidth * project.settings.height) / project.settings.width / 2,
       ) * 2,
     );
-    const artifact = await this.#previews.renderFrame(
-      project,
-      input.frame,
-      { projectRoot: handle.root },
-      {
-        width: targetWidth,
-        height: targetHeight,
-        ...(input.signal === undefined ? {} : { signal: input.signal }),
-      },
-    );
-    const bytes = await this.#readPreviewArtifact(
-      artifact.path,
+    const { bytes, artifact } = await this.#renderAndReadPreview(
+      async () =>
+        await this.#previews.renderFrame(
+          project,
+          input.frame,
+          { projectRoot: handle.root },
+          {
+            width: targetWidth,
+            height: targetHeight,
+            ...(input.signal === undefined ? {} : { signal: input.signal }),
+          },
+        ),
       32 * 1024 * 1024,
     );
     return { bytes, artifact, width: targetWidth, height: targetHeight };
@@ -1221,24 +1221,38 @@ export class WorkspaceService {
         (height * project.settings.width) / project.settings.height / 2,
       ) * 2,
     );
-    const artifact = await this.#previews.renderRange(
-      project,
-      { start: input.start, end: input.end, width, height },
-      { projectRoot: handle.root },
-      input.signal === undefined ? {} : { signal: input.signal },
-    );
-    const bytes = await this.#readPreviewArtifact(
-      artifact.path,
+    const { bytes, artifact } = await this.#renderAndReadPreview(
+      async () =>
+        await this.#previews.renderRange(
+          project,
+          { start: input.start, end: input.end, width, height },
+          { projectRoot: handle.root },
+          input.signal === undefined ? {} : { signal: input.signal },
+        ),
       64 * 1024 * 1024,
     );
     return { bytes, artifact, width, height };
   }
 
-  async #readPreviewArtifact(path: string, limit: number): Promise<Buffer> {
-    const details = await stat(path);
-    if (details.size > limit)
-      throw new Error('Preview artifact exceeds resource limit');
-    return await readFile(path);
+  async #renderAndReadPreview(
+    render: () => Promise<PreviewArtifact>,
+    limit: number,
+  ): Promise<{ readonly bytes: Buffer; readonly artifact: PreviewArtifact }> {
+    for (let attempt = 0; ; attempt += 1) {
+      const artifact = await render();
+      try {
+        const details = await stat(artifact.path);
+        if (details.size > limit)
+          throw new Error('Preview artifact exceeds resource limit');
+        return { bytes: await readFile(artifact.path), artifact };
+      } catch (error) {
+        const missing =
+          error instanceof Error &&
+          'code' in error &&
+          (error as NodeJS.ErrnoException).code === 'ENOENT';
+        if (attempt > 0 || !missing) throw error;
+      }
+    }
   }
 
   #publishJob(job: RenderJob): void {

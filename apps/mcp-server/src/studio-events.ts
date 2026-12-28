@@ -576,11 +576,7 @@ export class ProjectEventBus {
     const history = this.#revisions.get(projectId);
     if (history === undefined || history.length === 0) return null;
     if (revision === undefined) return history.at(-1)?.diff ?? null;
-    return (
-      history.find((record) => record.revision === revision)?.diff ??
-      history.at(-1)?.diff ??
-      null
-    );
+    return history.find((record) => record.revision === revision)?.diff ?? null;
   }
 
   latestRevisionNumber(projectId: string): number | null {

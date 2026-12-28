@@ -324,6 +324,12 @@ describe('studio server and mailbox', () => {
       )
     ).json()) as { diff: { gesture: string } };
     expect(diffPayload.diff.gesture).toBe('marker');
+    const unknownDiff = (await (
+      await fetch(
+        withToken(base, `/api/diff?projectId=${projectId}&revision=999`),
+      )
+    ).json()) as { diff: unknown };
+    expect(unknownDiff.diff).toBeNull();
     sse.close();
   });
 
