@@ -26,10 +26,26 @@ memory-safe components. Loopback HTTP clients must possess the bearer token.
 - The optional read-only studio binds loopback only, enforces loopback Host/Origin
   and bearer-token auth on every route, and has no project mutation route: project
   data is GET-only (`/api/state`, `/api/diff`, `/api/events` SSE, bounded preview
-  bytes) and the sole POST (`/api/chat`) queues bounded chat text. Projection
-  payloads omit media filesystem paths; previews are proxied from the bounded
-  content-hash cache without exposing cache paths; security headers include a
-  strict CSP and frame denial.
+  bytes) and the sole POST (`/api/chat`) queues bounded chat text plus an optional
+  bounded structured pointer target (`kind`, `clipId`, `frame`, `timecode`,
+  `label`). Projection payloads omit media filesystem paths; previews are proxied
+  from the bounded content-hash cache without exposing cache paths; security headers
+  include a strict CSP and frame denial.
+- Wave 2 keeps the GET-only contract. `/api/revisions` and `/api/snapshot` read
+  historical revisions and checkpoints from the existing store without mutating
+  them; `/api/inspector` returns clip details without paths; preview stills/ranges
+  accept `revision`/`checkpoint` selectors and render the historical project through
+  the same bounded content-hash cache. There is no approve/revert or checkpoint
+  restore route.
+- Server-side media analysis for the project bin and waveforms only accepts asset
+  IDs already registered in an open project, resolves them from the project store,
+  requires real-path containment inside the configured allowed roots, runs FFmpeg
+  with shell-free argument arrays, caches outputs under the studio state cache, and
+  returns generic errors that do not disclose filesystem paths.
+- `/api/job/verify` reuses output verification with the filesystem path stripped from
+  the response; `/api/job/output` streams a finished output only when server-side job
+  ownership metadata matches the requested project and the job has succeeded. The
+  browser receives proxy URLs only, never artifact paths.
 
 ## Residual risk
 

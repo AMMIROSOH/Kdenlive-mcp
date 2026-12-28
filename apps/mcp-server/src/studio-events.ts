@@ -16,11 +16,21 @@ export interface StudioPresence {
   readonly since: string | null;
 }
 
+export interface StudioChatTarget {
+  readonly kind: 'clip' | 'frame';
+  readonly clipId: string | null;
+  readonly frame: number;
+  readonly timecode: string;
+  readonly label: string;
+}
+
 export interface StudioChatMessage {
   readonly id: string;
   readonly role: 'user' | 'agent';
   readonly text: string;
   readonly projectId: string | null;
+  readonly target: StudioChatTarget | null;
+  readonly context: string | null;
   readonly createdAt: string;
   readonly deliveredToAgent: boolean;
 }
@@ -32,6 +42,8 @@ export interface StudioJobView {
   readonly status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   readonly progress: number;
   readonly error: string | null;
+  readonly outputName: string;
+  readonly verify: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -582,6 +594,18 @@ export class ProjectEventBus {
   latestRevisionNumber(projectId: string): number | null {
     const snapshot = this.#snapshots.get(projectId);
     return snapshot?.revision ?? null;
+  }
+
+  revisionRecord(
+    projectId: string,
+    revision: number,
+  ): StudioRevisionRecord | null {
+    const history = this.#revisions.get(projectId);
+    return history?.find((record) => record.revision === revision) ?? null;
+  }
+
+  currentSnapshot(projectId: string): StudioSnapshot | null {
+    return this.#snapshots.get(projectId) ?? null;
   }
 
   state(projectId?: string): StudioStatePayload {

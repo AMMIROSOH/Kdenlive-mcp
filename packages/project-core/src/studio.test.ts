@@ -4,6 +4,7 @@ import { createProject, newId } from './project.js';
 import { projectSchema, type Clip, type Project } from './schema.js';
 import {
   STUDIO_CLIP_COLORS,
+  buildStudioClipDetail,
   buildStudioSnapshot,
   diffStudioSnapshots,
 } from './studio.js';
@@ -125,6 +126,92 @@ describe('studio projection', () => {
     });
     expect(JSON.stringify(snapshot)).not.toContain('C:\\\\private');
     expect(JSON.stringify(snapshot)).not.toContain('private');
+    expect(snapshot.assets).toEqual([
+      expect.objectContaining({
+        name: 'intro.mp4',
+        used: true,
+        clipCount: 1,
+        durationFrames: 300,
+      }),
+      expect.objectContaining({
+        name: 'music.wav',
+        used: true,
+        clipCount: 1,
+      }),
+    ]);
+  });
+
+  it('builds read-only clip inspector details with keyframes and no media paths', () => {
+    const base = sampleProject();
+    const track = base.tracks[0];
+    const audioTrack = base.tracks[1];
+    const clip = track?.clips[0];
+    if (track === undefined || clip === undefined || audioTrack === undefined)
+      throw new Error('Sample project layout is incomplete');
+    const project = projectSchema.parse({
+      ...base,
+      tracks: [
+        {
+          ...track,
+          clips: [
+            {
+              ...clip,
+              propertyKeyframes: {
+                opacity: [
+                  { id: newId(), frame: 0, value: 0, interpolation: 'linear' },
+                  { id: newId(), frame: 60, value: 1, interpolation: 'smooth' },
+                ],
+              },
+              effects: [
+                {
+                  id: newId(),
+                  service: 'brightness',
+                  enabled: true,
+                  parameters: { level: 1.1 },
+                  keyframes: {
+                    level: [
+                      {
+                        id: newId(),
+                        frame: 0,
+                        value: 0.8,
+                        interpolation: 'linear',
+                      },
+                      {
+                        id: newId(),
+                        frame: 30,
+                        value: 1.2,
+                        interpolation: 'linear',
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        audioTrack,
+      ],
+    });
+    const detail = buildStudioClipDetail(project, clip.id);
+    expect(detail).not.toBeNull();
+    expect(detail).toMatchObject({
+      id: clip.id,
+      name: 'Intro',
+      trackName: 'V1',
+      timing: {
+        start: 0,
+        end: 150,
+        duration: 150,
+        sourceIn: 0,
+        sourceOut: 150,
+      },
+      source: { name: 'intro.mp4', kind: 'video', durationFrames: 300 },
+      properties: { opacity: 1, audio: { volume: 1, pan: 0, muted: false } },
+    });
+    expect(detail?.effects[0]?.service).toBe('brightness');
+    expect(detail?.propertyKeyframes.opacity).toHaveLength(2);
+    expect(JSON.stringify(detail)).not.toContain('private');
+    expect(buildStudioClipDetail(project, newId())).toBeNull();
   });
 
   it('reports trim, move, add, and remove diffs with chips and regions', () => {

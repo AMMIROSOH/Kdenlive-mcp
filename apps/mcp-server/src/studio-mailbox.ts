@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import type { ProjectEventBus, StudioChatMessage } from './studio-events.js';
+import type {
+  ProjectEventBus,
+  StudioChatMessage,
+  StudioChatTarget,
+} from './studio-events.js';
 
 export interface StudioWaitResult {
   readonly messages: readonly StudioChatMessage[];
@@ -17,8 +21,20 @@ interface MutableMessage {
   readonly role: 'user' | 'agent';
   readonly text: string;
   readonly projectId: string | null;
+  readonly target: StudioChatTarget | null;
   readonly createdAt: string;
   deliveredToAgent: boolean;
+}
+
+function targetContext(
+  target: StudioChatTarget | null,
+  projectId: string | null,
+): string | null {
+  if (target === null) return null;
+  const scope = projectId === null ? '' : ` in project ${projectId}`;
+  if (target.kind === 'clip' && target.clipId !== null)
+    return `Viewer pointer${scope}: clip "${target.label}" (clipId ${target.clipId}) at ${target.timecode} (frame ${String(target.frame)}).`;
+  return `Viewer pointer${scope}: frame ${String(target.frame)} at ${target.timecode}.`;
 }
 
 function toPublic(message: MutableMessage): StudioChatMessage {
@@ -27,6 +43,8 @@ function toPublic(message: MutableMessage): StudioChatMessage {
     role: message.role,
     text: message.text,
     projectId: message.projectId,
+    target: message.target,
+    context: targetContext(message.target, message.projectId),
     createdAt: message.createdAt,
     deliveredToAgent: message.deliveredToAgent,
   };
@@ -61,6 +79,7 @@ export class StudioMailbox {
   postUserMessage(input: {
     readonly text: string;
     readonly projectId?: string | null;
+    readonly target?: StudioChatTarget | null;
   }): StudioChatMessage {
     const text = input.text.trim();
     if (text.length === 0) throw new Error('Chat message cannot be empty');
@@ -71,6 +90,7 @@ export class StudioMailbox {
       role: 'user',
       text,
       projectId: input.projectId ?? null,
+      target: input.target ?? null,
       createdAt: new Date().toISOString(),
       deliveredToAgent: false,
     };
@@ -93,6 +113,7 @@ export class StudioMailbox {
       role: 'agent',
       text,
       projectId: input.projectId ?? null,
+      target: null,
       createdAt: new Date().toISOString(),
       deliveredToAgent: true,
     });

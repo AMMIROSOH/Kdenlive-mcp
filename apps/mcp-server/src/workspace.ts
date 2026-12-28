@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import {
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -22,21 +31,30 @@ import {
   consumerArguments,
   profileCatalog,
   resolveRuntimeExecutable,
+  SpawnCommandExecutor,
   verifyOutput,
   type PreviewArtifact,
   type RenderJob,
+  type VerificationReport,
 } from '@kdenlive-mcp/render-core';
 import {
   FfprobeRunner,
   MediaIngestor,
   ProjectStore,
+  buildStudioClipDetail,
+  buildStudioSnapshot,
   commitEdit,
   createProject,
+  describeOperation,
+  diffStudioSnapshots,
   queryTimeline,
   validateProject,
   type EditResult,
   type Project,
   type ProjectSettings,
+  type StudioClipDetail,
+  type StudioDiff,
+  type StudioSnapshot,
   type TimelineQueryOptions,
 } from '@kdenlive-mcp/project-core';
 import {
@@ -74,6 +92,8 @@ interface JobMetadata {
   readonly height?: number;
   readonly verify: boolean;
 }
+
+const MEDIA_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 
 function contains(root: string, candidate: string): boolean {
   const normalizedRoot =
@@ -129,6 +149,15 @@ class JobOwnershipStore {
       )
       .all(clientId) as unknown as { readonly job_id: string }[];
     return rows.map((row) => row.job_id);
+  }
+
+  metadata(jobId: string): JobMetadata | null {
+    const row = this.#database
+      .prepare('SELECT metadata_json FROM job_owners WHERE job_id=?')
+      .get(jobId) as { readonly metadata_json: string } | undefined;
+    return row === undefined
+      ? null
+      : (JSON.parse(row.metadata_json) as JobMetadata);
   }
 
   close(): void {
@@ -433,12 +462,30 @@ export class WorkspaceService {
   readonly #interchange: InterchangeStore;
   readonly #timelineDiagnostics: TimelineDiagnosticStore;
   readonly #jobProjects = new Map<string, string>();
+  readonly #jobVerifications = new Map<
+    string,
+    {
+      readonly checkedAt: string;
+      readonly report: {
+        readonly valid: boolean;
+        readonly diagnostics: VerificationReport['diagnostics'];
+        readonly metrics: VerificationReport['metrics'];
+      };
+    }
+  >();
+  readonly #mediaExecutor = new SpawnCommandExecutor();
+  readonly #ffmpegPath: string;
+  readonly #mediaCacheDir: string;
+  readonly #mediaJobs = new Map<string, Promise<unknown>>();
+  #mediaQueue: Promise<void> = Promise.resolve();
   #runner: Promise<void> | null = null;
   #capabilities: ReturnType<typeof probeCapabilities> | null = null;
 
   private constructor(options: WorkspaceOptions) {
     this.allowedRoots = options.allowedRoots.map((root) => resolve(root));
     this.stateRoot = resolve(options.stateRoot);
+    this.#ffmpegPath = options.ffmpegPath ?? resolveRuntimeExecutable('ffmpeg');
+    this.#mediaCacheDir = join(this.stateRoot, 'preview-cache', 'studio-media');
     this.mailbox = new StudioMailbox(this.events);
     const meltCoordinator = new MeltExecutionCoordinator({
       lockPath: join(this.stateRoot, 'melt.lock'),
@@ -1101,10 +1148,18 @@ export class WorkspaceService {
   studioPostMessage(input: {
     readonly projectId?: string;
     readonly text: string;
+    readonly target?: {
+      readonly kind: 'clip' | 'frame';
+      readonly clipId: string | null;
+      readonly frame: number;
+      readonly timecode: string;
+      readonly label: string;
+    } | null;
   }) {
     return this.mailbox.postUserMessage({
       text: input.text,
       projectId: input.projectId ?? null,
+      target: input.target ?? null,
     });
   }
 
@@ -1143,11 +1198,478 @@ export class WorkspaceService {
     };
   }
 
+  #studioProject(
+    projectId: string,
+    selector: { readonly revision?: number; readonly checkpoint?: string },
+  ): { readonly handle: ProjectHandle; readonly project: Project } {
+    const handle = this.#handle(projectId);
+    if (selector.checkpoint !== undefined) {
+      const project = handle.store.projectAtCheckpoint(selector.checkpoint);
+      if (project === null)
+        throw new RangeError(`Checkpoint not found: ${selector.checkpoint}`);
+      return { handle, project };
+    }
+    if (selector.revision !== undefined) {
+      const project = handle.store.projectAtRevision(selector.revision);
+      if (project === null)
+        throw new RangeError(
+          `Revision not found: ${String(selector.revision)}`,
+        );
+      return { handle, project };
+    }
+    return { handle, project: handle.store.getProject() };
+  }
+
+  studioRevisions(projectId: string): {
+    readonly projectId: string;
+    readonly currentRevision: number;
+    readonly revisions: readonly {
+      readonly revision: number;
+      readonly operation: string;
+      readonly at: string;
+      readonly summary: string;
+    }[];
+    readonly checkpoints: readonly {
+      readonly name: string;
+      readonly revision: number;
+      readonly at: string;
+    }[];
+  } {
+    const handle = this.#handle(projectId);
+    const revisions = handle.store.listRevisions(200).map((entry) => {
+      const record = this.events.revisionRecord(projectId, entry.revision);
+      return {
+        revision: entry.revision,
+        operation: entry.operation,
+        at: entry.createdAt,
+        summary: record?.diff.summary ?? describeOperation(entry.operation),
+      };
+    });
+    return {
+      projectId,
+      currentRevision: handle.store.getProject().revision,
+      revisions,
+      checkpoints: handle.store.listCheckpoints().map((checkpoint) => ({
+        name: checkpoint.name,
+        revision: checkpoint.revision,
+        at: checkpoint.createdAt,
+      })),
+    };
+  }
+
+  studioSnapshotAt(
+    projectId: string,
+    selector: { readonly revision?: number; readonly checkpoint?: string },
+  ): {
+    readonly projectId: string;
+    readonly revision: number;
+    readonly checkpoint: string | null;
+    readonly snapshot: StudioSnapshot;
+    readonly diff: StudioDiff | null;
+  } {
+    const handle = this.#handle(projectId);
+    const resolved = this.#studioProject(projectId, selector);
+    const snapshot = buildStudioSnapshot(resolved.project);
+    let diff: StudioDiff | null = null;
+    if (selector.checkpoint === undefined) {
+      const previous =
+        resolved.project.revision > 0
+          ? handle.store.projectAtRevision(resolved.project.revision - 1)
+          : null;
+      const summary = handle.store
+        .listRevisions(1000)
+        .find((entry) => entry.revision === resolved.project.revision);
+      diff = diffStudioSnapshots(
+        previous === null ? null : buildStudioSnapshot(previous),
+        snapshot,
+        summary?.operation ?? 'revision',
+      );
+    }
+    return {
+      projectId,
+      revision: snapshot.revision,
+      checkpoint: selector.checkpoint ?? null,
+      snapshot,
+      diff,
+    };
+  }
+
+  studioClipDetail(
+    projectId: string,
+    clipId: string,
+    selector: { readonly revision?: number; readonly checkpoint?: string } = {},
+  ): StudioClipDetail {
+    const { project } = this.#studioProject(projectId, selector);
+    const detail = buildStudioClipDetail(project, clipId);
+    if (detail === null) throw new RangeError(`Clip not found: ${clipId}`);
+    return detail;
+  }
+
+  async studioVerifyJobAsync(
+    projectId: string,
+    jobId: string,
+  ): Promise<{
+    readonly valid: boolean;
+    readonly diagnostics: VerificationReport['diagnostics'];
+    readonly metrics: VerificationReport['metrics'];
+    readonly checkedAt: string;
+  }> {
+    const metadata = this.#owners.metadata(jobId);
+    if (metadata === null || metadata.projectId !== projectId)
+      throw new Error('Job not found');
+    const cached = this.#jobVerifications.get(jobId);
+    if (cached !== undefined)
+      return { ...cached.report, checkedAt: cached.checkedAt };
+    if (!metadata.verify)
+      throw new RangeError('Verification is only available for export jobs');
+    const job = this.#jobs.get(jobId);
+    if (job.status !== 'succeeded') throw new Error('Job has not succeeded');
+    return await this.#runStudioVerification(jobId, job, metadata);
+  }
+
+  async #runStudioVerification(
+    jobId: string,
+    job: RenderJob,
+    metadata: JobMetadata,
+  ): Promise<{
+    readonly valid: boolean;
+    readonly diagnostics: VerificationReport['diagnostics'];
+    readonly metrics: VerificationReport['metrics'];
+    readonly checkedAt: string;
+  }> {
+    const report = await verifyOutput(job.outputPath, {
+      durationFrames: metadata.durationFrames,
+      fps: metadata.fps,
+      ...(metadata.width === undefined ? {} : { width: metadata.width }),
+      ...(metadata.height === undefined ? {} : { height: metadata.height }),
+      requireAudio: true,
+      requireVideo: true,
+    });
+    const summary = {
+      valid: report.valid,
+      diagnostics: report.diagnostics,
+      metrics: report.metrics,
+    };
+    const checkedAt = new Date().toISOString();
+    this.#jobVerifications.set(jobId, { checkedAt, report: summary });
+    return { ...summary, checkedAt };
+  }
+
+  async studioJobArtifact(
+    projectId: string,
+    jobId: string,
+  ): Promise<{
+    readonly path: string;
+    readonly name: string;
+    readonly size: number;
+    readonly contentType: string;
+  }> {
+    const metadata = this.#owners.metadata(jobId);
+    if (metadata === null || metadata.projectId !== projectId)
+      throw new Error('Job not found');
+    const job = this.#jobs.get(jobId);
+    if (job.status !== 'succeeded') throw new Error('Artifact is not ready');
+    const details = await stat(job.outputPath);
+    const name = basename(job.outputPath);
+    const extension = name.toLowerCase().split('.').pop() ?? '';
+    const contentType =
+      extension === 'mp4'
+        ? 'video/mp4'
+        : extension === 'webm'
+          ? 'video/webm'
+          : extension === 'mov'
+            ? 'video/quicktime'
+            : extension === 'mkv'
+              ? 'video/x-matroska'
+              : extension === 'wav'
+                ? 'audio/wav'
+                : extension === 'png'
+                  ? 'image/png'
+                  : 'application/octet-stream';
+    return { path: job.outputPath, name, size: details.size, contentType };
+  }
+
+  #assetMediaPath(
+    handle: ProjectHandle,
+    project: Project,
+    assetId: string,
+  ): Promise<string> {
+    const asset = project.assets.find((item) => item.id === assetId);
+    if (asset === undefined)
+      return Promise.reject(new RangeError(`Asset not found: ${assetId}`));
+    const path =
+      asset.location.kind === 'managed'
+        ? resolve(handle.root, asset.location.path)
+        : asset.location.path;
+    return this.#containedMediaPath(path);
+  }
+
+  async #withMediaSlot<T>(run: () => Promise<T>): Promise<T> {
+    const previous = this.#mediaQueue;
+    let release: () => void = () => undefined;
+    this.#mediaQueue = new Promise<void>((resolvePromise) => {
+      release = resolvePromise;
+    });
+    await previous;
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  }
+
+  async #pruneMediaCache(keep: string): Promise<void> {
+    try {
+      const entries = await readdir(this.#mediaCacheDir);
+      const files: {
+        readonly path: string;
+        readonly size: number;
+        readonly mtimeMs: number;
+      }[] = [];
+      for (const entry of entries) {
+        if (entry.includes('.tmp')) continue;
+        const path = join(this.#mediaCacheDir, entry);
+        try {
+          const info = await stat(path);
+          if (info.isFile())
+            files.push({ path, size: info.size, mtimeMs: info.mtimeMs });
+        } catch {
+          // Skip entries removed by a concurrent request.
+        }
+      }
+      let total = files.reduce((sum, file) => sum + file.size, 0);
+      const sorted = [...files].sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const file of sorted) {
+        if (total <= MEDIA_CACHE_MAX_BYTES) break;
+        if (file.path === keep) continue;
+        await rm(file.path, { force: true });
+        total -= file.size;
+      }
+    } catch {
+      // Cache eviction is best effort; the analysis already succeeded.
+    }
+  }
+
+  async #containedMediaPath(path: string): Promise<string> {
+    const real = await realpath(resolve(path));
+    const roots = await Promise.all(
+      this.allowedRoots.map(async (root) => await realpath(root)),
+    );
+    if (!roots.some((root) => contains(root, real)))
+      throw new Error(`Path is outside configured roots: ${path}`);
+    return real;
+  }
+
+  async studioAssetThumbnail(input: {
+    readonly projectId: string;
+    readonly assetId: string;
+    readonly width?: number;
+    readonly revision?: number;
+    readonly checkpoint?: string;
+  }): Promise<{ readonly bytes: Buffer; readonly contentType: 'image/png' }> {
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
+    const asset = project.assets.find((item) => item.id === input.assetId);
+    if (asset === undefined)
+      throw new RangeError(`Asset not found: ${input.assetId}`);
+    if (asset.kind === 'audio')
+      throw new RangeError('Audio assets have no thumbnail');
+    const width = Math.max(64, Math.min(640, Math.round(input.width ?? 160)));
+    const mediaPath = await this.#assetMediaPath(
+      handle,
+      project,
+      input.assetId,
+    );
+    await mkdir(this.#mediaCacheDir, { recursive: true });
+    const cached = join(
+      this.#mediaCacheDir,
+      `${asset.sha256}-thumb-${String(width)}.png`,
+    );
+    const lockKey = `thumb:${asset.sha256}:${String(width)}`;
+    const existing = this.#mediaJobs.get(lockKey);
+    if (existing !== undefined) await existing.catch(() => undefined);
+    if (!existsSync(cached)) {
+      const work = (async (): Promise<void> => {
+        const temporary = `${cached}.${randomUUID()}.tmp.png`;
+        try {
+          const result = await this.#withMediaSlot(
+            async () =>
+              await this.#mediaExecutor.run(this.#ffmpegPath, [
+                '-v',
+                'error',
+                '-y',
+                '-ss',
+                '0',
+                '-i',
+                mediaPath,
+                '-frames:v',
+                '1',
+                '-vf',
+                `scale=${String(width)}:-2`,
+                temporary,
+              ]),
+          );
+          if (result.exitCode !== 0)
+            throw new Error(
+              `Thumbnail generation failed: ${result.stderr.slice(-400)}`,
+            );
+          await rename(temporary, cached);
+        } finally {
+          await rm(temporary, { force: true });
+        }
+      })();
+      this.#mediaJobs.set(lockKey, work);
+      try {
+        await work;
+      } finally {
+        this.#mediaJobs.delete(lockKey);
+      }
+      await this.#pruneMediaCache(cached);
+    }
+    return {
+      bytes: await readFile(cached),
+      contentType: 'image/png',
+    };
+  }
+
+  async studioAssetWaveform(input: {
+    readonly projectId: string;
+    readonly assetId: string;
+    readonly points?: number;
+    readonly revision?: number;
+    readonly checkpoint?: string;
+  }): Promise<{
+    readonly assetId: string;
+    readonly points: number;
+    readonly peaks: readonly number[];
+    readonly durationSeconds: number | null;
+    readonly sampleRate: number;
+  }> {
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
+    const asset = project.assets.find((item) => item.id === input.assetId);
+    if (asset === undefined)
+      throw new RangeError(`Asset not found: ${input.assetId}`);
+    if (asset.kind === 'image') throw new RangeError('Asset has no audio');
+    const points = Math.max(
+      64,
+      Math.min(2000, Math.round(input.points ?? 400)),
+    );
+    const mediaPath = await this.#assetMediaPath(
+      handle,
+      project,
+      input.assetId,
+    );
+    await mkdir(this.#mediaCacheDir, { recursive: true });
+    const cached = join(
+      this.#mediaCacheDir,
+      `${asset.sha256}-wave-${String(points)}.json`,
+    );
+    const lockKey = `wave:${asset.sha256}:${String(points)}`;
+    const existing = this.#mediaJobs.get(lockKey);
+    if (existing !== undefined) await existing.catch(() => undefined);
+    if (!existsSync(cached)) {
+      const work = (async (): Promise<void> => {
+        const temporary = join(
+          this.#mediaCacheDir,
+          `${asset.sha256}-${randomUUID()}.pcm`,
+        );
+        try {
+          const result = await this.#withMediaSlot(
+            async () =>
+              await this.#mediaExecutor.run(this.#ffmpegPath, [
+                '-v',
+                'error',
+                '-y',
+                '-i',
+                mediaPath,
+                '-vn',
+                '-ac',
+                '1',
+                '-ar',
+                '8000',
+                '-f',
+                's16le',
+                temporary,
+              ]),
+          );
+          if (result.exitCode !== 0)
+            throw new Error(
+              `Waveform analysis failed: ${result.stderr.slice(-400)}`,
+            );
+          const info = await stat(temporary);
+          const sampleCount = Math.floor(info.size / 2);
+          if (sampleCount === 0) throw new RangeError('Asset has no audio');
+          const bucket = Math.max(1, Math.ceil(sampleCount / points));
+          const maxima = new Array<number>(points).fill(0);
+          let pending = Buffer.alloc(0);
+          let sampleIndex = 0;
+          for await (const chunk of createReadStream(temporary)) {
+            const data = chunk as Buffer;
+            const buffer =
+              pending.length === 0 ? data : Buffer.concat([pending, data]);
+            const usable = buffer.length - (buffer.length % 2);
+            for (let offset = 0; offset < usable; offset += 2) {
+              const value = Math.abs(buffer.readInt16LE(offset));
+              const point = Math.min(
+                points - 1,
+                Math.floor(sampleIndex / bucket),
+              );
+              if (value > (maxima[point] ?? 0)) maxima[point] = value;
+              sampleIndex += 1;
+            }
+            pending =
+              usable === buffer.length
+                ? Buffer.alloc(0)
+                : Buffer.from(buffer.subarray(usable));
+          }
+          const peaks = maxima.map((max) => Number((max / 32768).toFixed(3)));
+          const payload = {
+            assetId: asset.id,
+            points,
+            peaks,
+            durationSeconds: asset.probe.durationSeconds,
+            sampleRate: 8000,
+          };
+          const temporaryJson = `${cached}.${randomUUID()}.tmp`;
+          await writeFile(temporaryJson, JSON.stringify(payload), 'utf8');
+          await rename(temporaryJson, cached);
+        } finally {
+          await rm(temporary, { force: true });
+        }
+      })();
+      this.#mediaJobs.set(lockKey, work);
+      try {
+        await work;
+      } finally {
+        this.#mediaJobs.delete(lockKey);
+      }
+      await this.#pruneMediaCache(cached);
+    }
+    return JSON.parse(await readFile(cached, 'utf8')) as {
+      readonly assetId: string;
+      readonly points: number;
+      readonly peaks: readonly number[];
+      readonly durationSeconds: number | null;
+      readonly sampleRate: number;
+    };
+  }
+
   async studioPreviewStill(input: {
     readonly projectId: string;
     readonly frame: number;
     readonly width?: number;
     readonly signal?: AbortSignal;
+    readonly revision?: number;
+    readonly checkpoint?: string;
   }): Promise<{
     readonly bytes: Buffer;
     readonly artifact: PreviewArtifact;
@@ -1157,8 +1679,12 @@ export class WorkspaceService {
     if (this.#jobs.hasActiveExports()) throw new MeltBusyError();
     if (!Number.isSafeInteger(input.frame) || input.frame < 0)
       throw new RangeError('Preview frame must be a nonnegative integer');
-    const handle = this.#handle(input.projectId);
-    const project = handle.store.getProject();
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
     const targetWidth = Math.max(
       160,
       Math.min(1920, Math.round(input.width ?? 960)),
@@ -1192,6 +1718,8 @@ export class WorkspaceService {
     readonly end: number;
     readonly quality?: '480p' | '720p';
     readonly signal?: AbortSignal;
+    readonly revision?: number;
+    readonly checkpoint?: string;
   }): Promise<{
     readonly bytes: Buffer;
     readonly artifact: PreviewArtifact;
@@ -1208,8 +1736,12 @@ export class WorkspaceService {
       throw new RangeError('Preview range is invalid');
     if (input.end - input.start > 1_800)
       throw new RangeError('Preview range cannot exceed 1800 frames');
-    const handle = this.#handle(input.projectId);
-    const project = handle.store.getProject();
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
     const requestedHeight = input.quality === '720p' ? 720 : 480;
     const height = Math.max(
       2,
@@ -1256,13 +1788,16 @@ export class WorkspaceService {
   }
 
   #publishJob(job: RenderJob): void {
+    const metadata = this.#owners.metadata(job.id);
     const view: StudioJobView = {
       id: job.id,
-      projectId: this.#jobProjects.get(job.id) ?? null,
+      projectId: this.#jobProjects.get(job.id) ?? metadata?.projectId ?? null,
       kind: job.kind,
       status: job.status,
       progress: job.progress,
       error: job.error,
+      outputName: basename(job.outputPath),
+      verify: metadata?.verify ?? false,
       createdAt: job.createdAt,
       updatedAt: job.updatedAt,
     };
