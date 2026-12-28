@@ -110,6 +110,15 @@ For authenticated loopback HTTP, run `kdenlive-mcp --http --root <path>
 --port 8765`. The token-file location is printed to stderr. Do not expose that
 port through a proxy or bind it to a non-loopback interface.
 
+To watch an agent edit live in a read-only Kdenlive-style browser view, add
+`--studio` to either transport (`kdenlive-mcp --root <path> --client-id <id>
+--studio`, or `--http --studio`). The server prints one `http://127.0.0.1:<port>/?token=...`
+URL to stderr (default port 7600 with a random fallback; `--studio-port`
+overrides it). The browser view only reads project state and previews; edits
+still happen exclusively through revision-checked MCP tools, and chat is the
+only POST route. See the [tutorial](docs/tutorial.md#watch-the-agent-edit-read-only-studio)
+for the full flow.
+
 ## Data and removal
 
 By default, durable state is stored under `<allowed-root>/.kdenlive-mcp` and each

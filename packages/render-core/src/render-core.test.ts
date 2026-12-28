@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -826,12 +827,74 @@ describe('preview cache', () => {
     expect(second.cached).toBe(true);
     expect(second.path).toBe(first.path);
     expect(executor.calls).toBe(1);
+    expect(executor.argumentLists[0]).toContain('in=10');
     expect(executor.argumentLists[0]).toContain('out=10');
-    expect(executor.argumentLists[0]).toContain('vframes=11');
+    expect(executor.argumentLists[0]).toContain('vframes=1');
     expect(executor.argumentLists[0]).toContain('update=1');
-    expect(
-      executor.argumentLists[0]?.some((argument) => argument.startsWith('in=')),
-    ).toBe(false);
+  });
+
+  it('gives concurrent renders of the same preview separate project files', async () => {
+    const root = resolve('tmp', `preview-concurrent-${crypto.randomUUID()}`);
+    roots.push(root);
+    const xmlPaths: string[] = [];
+    const xmlPresent: boolean[] = [];
+    let calls = 0;
+    const executor: CommandExecutor = {
+      async run(_executable, args): Promise<CommandExecution> {
+        calls += 1;
+        const xmlPath = args[0] ?? '';
+        xmlPaths.push(xmlPath);
+        xmlPresent.push(existsSync(xmlPath));
+        if (calls === 1)
+          await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+        const consumer = args.find((argument) =>
+          argument.startsWith('avformat:'),
+        );
+        if (consumer !== undefined)
+          await writeFile(consumer.slice('avformat:'.length), 'fixture output');
+        return { exitCode: 0, stdout: '', stderr: '' };
+      },
+    };
+    const pipeline = new PreviewPipeline(root, {
+      executor,
+      meltPath: 'fixture-melt',
+      ffmpegPath: 'fixture-ffmpeg',
+    });
+    const project = fixtureProject();
+    const [first, second] = await Promise.all([
+      pipeline.renderFrame(project, 10, { projectRoot: root }),
+      pipeline.renderFrame(project, 10, { projectRoot: root }),
+    ]);
+    expect(first.path).toBe(second.path);
+    expect(xmlPaths).toHaveLength(2);
+    expect(new Set(xmlPaths).size).toBe(2);
+    expect(xmlPresent).toEqual([true, true]);
+  });
+
+  it('evicts the oldest cached previews past the size cap', async () => {
+    const root = resolve('tmp', `preview-evict-${crypto.randomUUID()}`);
+    roots.push(root);
+    const pipeline = new PreviewPipeline(root, {
+      executor: new FixtureExecutor(),
+      meltPath: 'fixture-melt',
+      ffmpegPath: 'fixture-ffmpeg',
+      cacheMaxBytes: 30,
+    });
+    const project = fixtureProject();
+    const first = await pipeline.renderFrame(project, 1, {
+      projectRoot: root,
+    });
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+    const second = await pipeline.renderFrame(project, 2, {
+      projectRoot: root,
+    });
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 20));
+    const third = await pipeline.renderFrame(project, 3, {
+      projectRoot: root,
+    });
+    expect(existsSync(first.path)).toBe(false);
+    expect(existsSync(second.path)).toBe(true);
+    expect(existsSync(third.path)).toBe(true);
   });
 
   it('serializes contact-sheet frame renders for MLT stability', async () => {

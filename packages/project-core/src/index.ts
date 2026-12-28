@@ -142,3 +142,21 @@ export {
   type GenerateCaptionOptions,
   type TranscriptWord,
 } from './caption-workflow.js';
+export {
+  STUDIO_CLIP_COLORS,
+  buildStudioSnapshot,
+  describeOperation,
+  diffStudioSnapshots,
+  type StudioAsset,
+  type StudioCaption,
+  type StudioChip,
+  type StudioClip,
+  type StudioClipComponent,
+  type StudioDiff,
+  type StudioGesture,
+  type StudioMarker,
+  type StudioSnapshot,
+  type StudioText,
+  type StudioTrack,
+  type StudioTransition,
+} from './studio.js';

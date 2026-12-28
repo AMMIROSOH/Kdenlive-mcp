@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { serializeProject, type Project } from '@kdenlive-mcp/project-core';
@@ -85,6 +85,7 @@ export class PreviewPipeline {
   readonly #melt: string;
   readonly #ffmpeg: string;
   readonly #meltCoordinator: MeltExecutionCoordinator;
+  readonly #cacheMaxBytes: number;
 
   constructor(
     root: string,
@@ -93,6 +94,7 @@ export class PreviewPipeline {
       readonly meltPath?: string;
       readonly ffmpegPath?: string;
       readonly meltCoordinator?: MeltExecutionCoordinator;
+      readonly cacheMaxBytes?: number;
     } = {},
   ) {
     this.root = resolve(root);
@@ -101,16 +103,30 @@ export class PreviewPipeline {
     this.#ffmpeg = options.ffmpegPath ?? resolveRuntimeExecutable('ffmpeg');
     this.#meltCoordinator =
       options.meltCoordinator ?? new MeltExecutionCoordinator();
+    this.#cacheMaxBytes = options.cacheMaxBytes ?? 256 * 1024 * 1024;
   }
 
   async renderFrame(
     project: Project,
     frame: number,
     compilerOptions: CompilerOptions,
+    options: {
+      readonly width?: number;
+      readonly height?: number;
+      readonly signal?: AbortSignal;
+    } = {},
   ): Promise<PreviewArtifact> {
     if (!Number.isSafeInteger(frame) || frame < 0)
       throw new RangeError('Preview frame must be nonnegative');
-    const key = this.#key(project, 'frame', { frame });
+    const key = this.#key(project, 'frame', {
+      frame,
+      ...(options.width === undefined ? {} : { width: options.width }),
+      ...(options.height === undefined ? {} : { height: options.height }),
+    });
+    const scaling =
+      options.width !== undefined && options.height !== undefined
+        ? [`s=${String(options.width)}x${String(options.height)}`]
+        : [];
     return await this.#cachedArtifact(
       'frame',
       key,
@@ -120,18 +136,24 @@ export class PreviewPipeline {
         if (frame >= compiled.durationFrames)
           throw new RangeError('Preview frame is outside the project');
         await this.#withXml(compiled.xml, key, async (xmlPath) => {
-          await this.#run(this.#melt, [
-            xmlPath,
-            `out=${String(frame)}`,
-            '-consumer',
-            `avformat:${temporary}`,
-            'f=image2',
-            'vcodec=png',
-            `vframes=${String(frame + 1)}`,
-            'update=1',
-            'real_time=-1',
-            'terminate_on_pause=1',
-          ]);
+          await this.#run(
+            this.#melt,
+            [
+              xmlPath,
+              `in=${String(frame)}`,
+              `out=${String(frame)}`,
+              '-consumer',
+              `avformat:${temporary}`,
+              'f=image2',
+              'vcodec=png',
+              'vframes=1',
+              'update=1',
+              ...scaling,
+              'real_time=-1',
+              'terminate_on_pause=1',
+            ],
+            options.signal,
+          );
         });
       },
     );
@@ -146,6 +168,7 @@ export class PreviewPipeline {
       readonly height?: number;
     },
     compilerOptions: CompilerOptions,
+    execution: { readonly signal?: AbortSignal } = {},
   ): Promise<PreviewArtifact> {
     if (range.start < 0 || range.end <= range.start)
       throw new RangeError('Preview range is invalid');
@@ -155,7 +178,14 @@ export class PreviewPipeline {
     const height =
       range.height ??
       Math.round((width * project.settings.height) / project.settings.width);
-    const key = this.#key(project, 'range', { ...range, width, height });
+    const frameRate =
+      project.settings.fps.numerator / project.settings.fps.denominator;
+    const key = this.#key(project, 'range', {
+      ...range,
+      width,
+      height,
+      frameRate: project.settings.fps,
+    });
     return await this.#cachedArtifact(
       'range',
       key,
@@ -165,22 +195,28 @@ export class PreviewPipeline {
         if (range.end > compiled.durationFrames)
           throw new RangeError('Preview range exceeds the project');
         await this.#withXml(compiled.xml, key, async (xmlPath) => {
-          await this.#run(this.#melt, [
-            xmlPath,
-            `in=${String(range.start)}`,
-            `out=${String(range.end - 1)}`,
-            '-consumer',
-            `avformat:${temporary}`,
-            'f=mp4',
-            'vcodec=libx264',
-            'acodec=aac',
-            `s=${String(width)}x${String(height)}`,
-            'pix_fmt=yuv420p',
-            'crf=28',
-            'threads=1',
-            'real_time=-1',
-            'terminate_on_pause=1',
-          ]);
+          await this.#run(
+            this.#melt,
+            [
+              xmlPath,
+              `in=${String(range.start)}`,
+              `out=${String(range.end - 1)}`,
+              '-consumer',
+              `avformat:${temporary}`,
+              'f=mp4',
+              'vcodec=libx264',
+              'preset=veryfast',
+              'acodec=aac',
+              `s=${String(width)}x${String(height)}`,
+              `r=${String(frameRate)}`,
+              'pix_fmt=yuv420p',
+              'crf=28',
+              'threads=1',
+              'real_time=-1',
+              'terminate_on_pause=1',
+            ],
+            execution.signal,
+          );
         });
       },
     );
@@ -351,14 +387,47 @@ export class PreviewPipeline {
     await mkdir(directory, { recursive: true });
     const path = join(directory, `${key}${extension}`);
     if (existsSync(path)) return { path, cacheKey: key, cached: true, kind };
-    const temporary = `${path}.${crypto.randomUUID()}.tmp${extension}`;
+    const temporary = `${path}.${randomUUID()}.tmp${extension}`;
     try {
       await render(temporary);
       await rename(temporary, path);
     } finally {
       await rm(temporary, { force: true });
     }
+    await this.#pruneCache(directory, path);
     return { path, cacheKey: key, cached: false, kind };
+  }
+
+  async #pruneCache(directory: string, keep: string): Promise<void> {
+    try {
+      const entries = await readdir(directory);
+      const files: {
+        readonly path: string;
+        readonly size: number;
+        readonly mtimeMs: number;
+      }[] = [];
+      for (const entry of entries) {
+        if (entry.includes('.tmp')) continue;
+        const path = join(directory, entry);
+        try {
+          const info = await stat(path);
+          if (info.isFile())
+            files.push({ path, size: info.size, mtimeMs: info.mtimeMs });
+        } catch {
+          // Skip entries removed by a concurrent request.
+        }
+      }
+      let total = files.reduce((sum, file) => sum + file.size, 0);
+      files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const file of files) {
+        if (total <= this.#cacheMaxBytes) break;
+        if (file.path === keep) continue;
+        await rm(file.path, { force: true });
+        total -= file.size;
+      }
+    } catch {
+      // Cache eviction is best effort; the render already succeeded.
+    }
   }
 
   async #withXml(
@@ -368,7 +437,7 @@ export class PreviewPipeline {
   ): Promise<void> {
     const directory = join(this.root, 'tmp');
     await mkdir(directory, { recursive: true });
-    const path = join(directory, `${key}.mlt`);
+    const path = join(directory, `${key}.${randomUUID()}.mlt`);
     await writeFile(path, xml, 'utf8');
     try {
       await operation(path);
@@ -377,11 +446,16 @@ export class PreviewPipeline {
     }
   }
 
-  async #run(executable: string, args: readonly string[]): Promise<void> {
+  async #run(
+    executable: string,
+    args: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<void> {
     const startedAt = Date.now();
     const options = {
       timeoutMs: 600_000,
       maxOutputBytes: 16 * 1024 * 1024,
+      ...(signal === undefined ? {} : { signal }),
     };
     const isMelt = executable === this.#melt;
     const result = isMelt

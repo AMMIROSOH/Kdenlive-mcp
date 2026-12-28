@@ -15,3 +15,39 @@
 The server resource `kdenlive://instructions` contains the concise operating rules
 for agents. The acceptance workflow in `apps/mcp-server/src/acceptance-cli.ts`
 implements these steps with synthetic media and is run by `pnpm mcp:acceptance`.
+
+## Watch the agent edit (read-only studio)
+
+The optional studio shows the agent's edits live in a Kdenlive-style browser view
+with a project monitor, timeline, activity feed, and chat panel.
+
+1. Start the server with `--studio` (stdio or HTTP transport):
+
+   ```text
+   kdenlive-mcp --root /path/to/video-workspace --client-id my-client --studio
+   ```
+
+   `--studio-port` selects the loopback port (default 7600, falling back to a
+   random free port when busy). The server prints one `http://127.0.0.1:<port>/?token=...`
+   URL to stderr; open that URL in a browser. The token is stored beside the
+   other server state in `studio-token` and never grants any mutation route.
+
+2. Create or open a project, then import media and add clips, markers, captions,
+   or titles through MCP tools as usual. Each revision streams over SSE; the
+   timeline glides/resizes/pulses changed clips, the activity feed lists the tool
+   call with before/after chips, and a toast names the gesture.
+3. Scrub or zoom the timeline in the browser. The project monitor renders a
+   cached still at the playhead (480p range previews with an optional 720p
+   setting when Melt is installed) and auto-follows the agent's edit region until
+   you move the playhead yourself.
+4. Type a message in Studio Chat. It waits in the mailbox until the agent calls
+   `studio_wait`. The agent acts on it with normal revisioned MCP tools, replies
+   with `studio_say`, and may show a one-line presence note with `studio_status`.
+   The edit loop is documented in `kdenlive://instructions`.
+5. The browser is read-only: project routes are GET-only and the single POST
+   route (`/api/chat`) only queues chat text. Every edit still requires the
+   agent's MCP tools and `expectedRevision`.
+
+The studio HTTP contract (`/api/state`, `/api/diff`, `/api/events`, `/api/chat`,
+and bounded preview routes) is covered by `apps/mcp-server/src/studio.test.ts`;
+the Melt preview integration test skips automatically when `melt` is unavailable.
