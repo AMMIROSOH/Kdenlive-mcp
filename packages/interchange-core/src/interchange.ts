@@ -1105,15 +1105,36 @@ function parseOtio(contents: string): InterchangeParse {
   };
 }
 
+function embeddedProjectValue(contents: string): string | undefined {
+  const targetAttribute = 'name="kdenlive_mcp.project"';
+  let cursor = 0;
+  while (cursor < contents.length) {
+    const open = contents.indexOf('<property', cursor);
+    if (open === -1) return undefined;
+    const tagNameEnd = open + '<property'.length;
+    const next = contents.charAt(tagNameEnd);
+    if (next === '' || !/\s/u.test(next)) {
+      cursor = tagNameEnd;
+      continue;
+    }
+    const tagEnd = contents.indexOf('>', tagNameEnd);
+    if (tagEnd === -1) return undefined;
+    cursor = tagEnd + 1;
+    const attributes = contents.slice(tagNameEnd, tagEnd).split(/\s+/u);
+    if (!attributes.includes(targetAttribute)) continue;
+    const close = contents.indexOf('</property>', cursor);
+    if (close === -1) return undefined;
+    return contents.slice(cursor, close);
+  }
+  return undefined;
+}
+
 function parseKdenlive(contents: string): InterchangeParse {
   if (/<!DOCTYPE|<!ENTITY/iu.test(contents))
     throw new TypeError('Kdenlive XML must not contain DTDs or entities');
-  const match =
-    /<property\s+name="kdenlive_mcp\.project">([\s\S]*?)<\/property>/u.exec(
-      contents,
-    );
-  if (match?.[1] !== undefined) {
-    const parsed = decodeEmbedded(unescapeXml(match[1]), 'kdenlive');
+  const embedded = embeddedProjectValue(contents);
+  if (embedded !== undefined) {
+    const parsed = decodeEmbedded(unescapeXml(embedded), 'kdenlive');
     if (parsed !== null) return parsed;
   }
   return {

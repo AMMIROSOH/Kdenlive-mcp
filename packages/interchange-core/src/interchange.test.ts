@@ -376,4 +376,31 @@ describe('interchange core', () => {
       buildImportPlan({ mode: 'roundtrip', current, parsed: foreign }).canApply,
     ).toBe(false);
   });
+
+  it('parses adversarial Kdenlive property markup in linear time', () => {
+    const project = createProject('Adversarial');
+    const exported = exportInterchange(project, 'kdenlive').contents;
+    const marker = '<property name="kdenlive_mcp.project">';
+    const markerStart = exported.indexOf(marker);
+    const closingStart = exported.indexOf('</property>', markerStart);
+    const truncated = exported.slice(0, closingStart);
+    const repeated = marker.repeat(20_000);
+
+    const started = performance.now();
+    const parsed = parseInterchange(repeated, 'kdenlive');
+    const elapsed = performance.now() - started;
+
+    expect(parsed.project.name).toBe('Imported Kdenlive project');
+    expect(elapsed).toBeLessThan(1000);
+    expect(parseInterchange(truncated, 'kdenlive').project.name).toBe(
+      'Imported Kdenlive project',
+    );
+    const withWhitespace = exported.replace(
+      marker,
+      '<property\n\tname="kdenlive_mcp.project">',
+    );
+    expect(parseInterchange(withWhitespace, 'kdenlive').project).toEqual(
+      project,
+    );
+  });
 });
