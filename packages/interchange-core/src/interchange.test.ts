@@ -1,8 +1,115 @@
 import { describe, expect, it } from 'vitest';
-import { createProject } from '@kdenlive-mcp/project-core';
+import {
+  createProject,
+  type Clip,
+  type Track,
+} from '@kdenlive-mcp/project-core';
 
 import { exportInterchange, parseInterchange } from './interchange.js';
 import { buildImportPlan } from './plan.js';
+
+function mixProject(kind: Track['kind']) {
+  const project = createProject('Mix fixture', {
+    id: '00000000-0000-4000-8000-000000000010',
+    now: new Date('2026-08-22T00:00:00.000Z'),
+  });
+  const assetId = '00000000-0000-4000-8000-000000000011';
+  project.assets.push({
+    id: assetId,
+    name: 'mix-source.mkv',
+    kind: 'av',
+    location: { kind: 'managed', path: 'media/mix-source.mkv' },
+    sha256: 'b'.repeat(64),
+    probe: {
+      durationFrames: 200,
+      durationSeconds: 200 / 30,
+      formatName: 'matroska',
+      sizeBytes: 1,
+      video: {
+        codec: 'ffv1',
+        width: 1920,
+        height: 1080,
+        frameRate: { numerator: 30, denominator: 1 },
+        variableFrameRate: false,
+        rotation: 0,
+        pixelFormat: 'yuv420p',
+        colorPrimaries: 'bt709',
+        colorTransfer: 'bt709',
+        colorSpace: 'bt709',
+      },
+      audio: {
+        codec: 'pcm_s16le',
+        sampleRate: 48_000,
+        channels: 2,
+        channelLayout: 'stereo',
+      },
+    },
+  });
+  const makeClip = (
+    suffix: string,
+    timelineStart: number,
+    sourceIn: number,
+    sourceOut: number,
+  ): Clip => ({
+    id: `00000000-0000-4000-8000-0000000000${suffix}`,
+    assetId,
+    name: `Clip ${suffix}`,
+    timelineStart,
+    sourceIn,
+    sourceOut,
+    speed: { numerator: 1, denominator: 1 },
+    transform: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+    crop: { top: 0, right: 0, bottom: 0, left: 0 },
+    opacity: 1,
+    audio: { volume: 1, pan: 0, muted: false },
+    linkedClipIds: [],
+    propertyKeyframes: {},
+    effects: [],
+  });
+  const clips = [
+    makeClip('21', 0, 10, 50),
+    makeClip('22', 40, 10, 50),
+    makeClip('23', 80, 10, 50),
+  ];
+  const track: Track = {
+    id: '00000000-0000-4000-8000-000000000020',
+    name: kind === 'video' ? 'V1' : 'A1',
+    kind,
+    locked: false,
+    syncLocked: false,
+    muted: false,
+    hidden: false,
+    clips,
+  };
+  project.tracks.push(track);
+  const transition = (
+    suffix: string,
+    fromIndex: number,
+    toIndex: number,
+    start: number,
+    duration: number,
+    service = kind === 'video' ? 'luma' : 'mix',
+  ) => ({
+    id: `00000000-0000-4000-8000-0000000000${suffix}`,
+    service,
+    trackId: track.id,
+    fromClipId: clips[fromIndex]?.id ?? '',
+    toClipId: clips[toIndex]?.id ?? '',
+    start,
+    duration,
+    parameters: {},
+  });
+  return { project, track, clips, transition };
+}
+
+function transitionBlock(contents: string, transitionId: string): string {
+  return (
+    new RegExp(
+      `<transition id="mix-${transitionId}"[\\s\\S]*?</transition>`,
+      'u',
+    ).exec(contents)?.[0] ?? ''
+  );
+}
 
 describe('interchange core', () => {
   it('exports deterministic, provenance-preserving Kdenlive and OTIO documents', () => {
@@ -126,6 +233,134 @@ describe('interchange core', () => {
         entityId: '00000000-0000-4000-8000-000000000004',
       }),
     );
+  });
+
+  it('exports a supported transition as a native Kdenlive same-track mix', () => {
+    const { project, transition } = mixProject('video');
+    const mix = transition('31', 0, 1, 30, 20);
+    project.transitions.push(mix);
+    const exported = exportInterchange(project, 'kdenlive');
+    expect(exported.fidelity).not.toContainEqual(
+      expect.objectContaining({ code: 'KDENLIVE_TRANSITION_NOT_EXPORTED' }),
+    );
+    expect(exported.fidelity).not.toContainEqual(
+      expect.objectContaining({
+        code: 'KDENLIVE_TRANSITION_INSUFFICIENT_HANDLES',
+      }),
+    );
+    expect(exported.contents).toContain('<playlist id="playlist0">');
+    expect(exported.contents).toContain('in="10" out="59"');
+    expect(exported.contents).toContain('<blank length="30"/>');
+    expect(exported.contents).toContain('in="0" out="49"');
+    const block = transitionBlock(exported.contents, mix.id);
+    expect(block).toContain('in="30" out="50"');
+    expect(block).toContain('<property name="a_track">0</property>');
+    expect(block).toContain('<property name="b_track">1</property>');
+    expect(block).toContain('<property name="mlt_service">luma</property>');
+    expect(block).toContain('<property name="kdenlive_id">luma</property>');
+    expect(block).toContain('<property name="kdenlive:mixcut">10</property>');
+    expect(parseInterchange(exported.contents, 'kdenlive').project).toEqual(
+      project,
+    );
+  });
+
+  it('alternates mix layers for chained transitions and supports audio mixes', () => {
+    const video = mixProject('video');
+    video.project.transitions.push(
+      video.transition('32', 0, 1, 30, 20),
+      video.transition('33', 1, 2, 70, 20),
+    );
+    const exported = exportInterchange(video.project, 'kdenlive');
+    const first = transitionBlock(
+      exported.contents,
+      video.transition('32', 0, 1, 30, 20).id,
+    );
+    const second = transitionBlock(
+      exported.contents,
+      video.transition('33', 1, 2, 70, 20).id,
+    );
+    expect(first).toContain('<property name="a_track">0</property>');
+    expect(first).toContain('<property name="b_track">1</property>');
+    expect(second).toContain('<property name="a_track">1</property>');
+    expect(second).toContain('<property name="b_track">0</property>');
+    expect(exported.contents).toContain('in="0" out="59"');
+
+    const audio = mixProject('audio');
+    const audioMix = audio.transition('34', 0, 1, 30, 20, 'mix');
+    audio.project.transitions.push(audioMix);
+    const audioExport = exportInterchange(audio.project, 'kdenlive');
+    expect(audioExport.fidelity).toEqual([]);
+    const audioBlock = transitionBlock(audioExport.contents, audioMix.id);
+    expect(audioBlock).toContain('<property name="a_track">0</property>');
+    expect(audioBlock).toContain('<property name="b_track">1</property>');
+    expect(audioBlock).toContain('<property name="mlt_service">mix</property>');
+    expect(audioBlock).toContain('<property name="kdenlive_id">mix</property>');
+    expect(audioBlock).toContain('<property name="reverse">0</property>');
+    expect(audioBlock).toContain(
+      '<property name="accepts_blanks">1</property>',
+    );
+    expect(audioBlock).toContain(
+      '<property name="kdenlive:mixcut">10</property>',
+    );
+  });
+
+  it('keeps a hard cut and warns when transition handles are insufficient', () => {
+    const fixture = mixProject('video');
+    const asset = fixture.project.assets[0];
+    if (asset === undefined) throw new Error('fixture asset missing');
+    fixture.project.assets[0] = {
+      ...asset,
+      probe: { ...asset.probe, durationFrames: 52 },
+    };
+    const mix = fixture.transition('35', 0, 1, 30, 20);
+    fixture.project.transitions.push(mix);
+    const exported = exportInterchange(fixture.project, 'kdenlive');
+    expect(exported.fidelity).toContainEqual(
+      expect.objectContaining({
+        code: 'KDENLIVE_TRANSITION_INSUFFICIENT_HANDLES',
+        entityId: mix.id,
+      }),
+    );
+    expect(transitionBlock(exported.contents, mix.id)).toBe('');
+    expect(exported.contents).toContain('in="10" out="49"');
+  });
+
+  it('extends an unknown-duration producer to cover transition handles', () => {
+    const fixture = mixProject('video');
+    const asset = fixture.project.assets[0];
+    if (asset === undefined) throw new Error('fixture asset missing');
+    fixture.project.assets[0] = {
+      ...asset,
+      probe: { ...asset.probe, durationFrames: null },
+    };
+    const [first, second] = fixture.clips;
+    if (first === undefined || second === undefined)
+      throw new Error('fixture clips missing');
+    first.sourceIn = 100;
+    first.sourceOut = 140;
+    second.sourceIn = 110;
+    second.sourceOut = 150;
+    const mix = fixture.transition('37', 0, 1, 30, 20);
+    fixture.project.transitions.push(mix);
+    const exported = exportInterchange(fixture.project, 'kdenlive');
+    expect(exported.fidelity).toEqual([]);
+    expect(exported.contents).toContain(
+      '<producer id="producer0" in="0" out="149">',
+    );
+  });
+
+  it('warns for transition services that Kdenlive cannot export natively', () => {
+    const fixture = mixProject('video');
+    const mix = fixture.transition('36', 0, 1, 30, 20, 'frei0r.cairoblend');
+    fixture.project.transitions.push(mix);
+    const exported = exportInterchange(fixture.project, 'kdenlive');
+    expect(exported.fidelity).toContainEqual(
+      expect.objectContaining({
+        code: 'KDENLIVE_TRANSITION_NOT_EXPORTED',
+        entityId: mix.id,
+      }),
+    );
+    expect(transitionBlock(exported.contents, mix.id)).toBe('');
   });
 
   it('rejects XML entity declarations and foreign round-trips', () => {
