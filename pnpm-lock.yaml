@@ -77,12 +77,6 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
 
-  packages/mlt-spike:
-    devDependencies:
-      tsx:
-        specifier: ^4.22.4
-        version: 4.22.4
-
   packages/project-core:
     dependencies:
       zod:
