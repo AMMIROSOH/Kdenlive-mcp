@@ -1128,7 +1128,7 @@ export function createMcpServer(options: ServerSessionOptions): McpServer {
     'studio_wait',
     {
       description:
-        'Long-poll the local studio chat mailbox for a user message or a project revision. Returns queued messages; times out safely after at most 180 seconds.',
+        'Long-poll the local studio chat mailbox for a user message or a project revision. Returns queued messages; times out safely after at most 180 seconds. User messages may include a target and context when the viewer pointed at a clip or frame in the studio.',
       inputSchema: {
         projectId: projectId.optional(),
         timeoutSeconds: z.number().int().min(1).max(180).default(50),

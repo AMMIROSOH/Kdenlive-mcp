@@ -44,9 +44,31 @@ with a project monitor, timeline, activity feed, and chat panel.
    `studio_wait`. The agent acts on it with normal revisioned MCP tools, replies
    with `studio_say`, and may show a one-line presence note with `studio_status`.
    The edit loop is documented in `kdenlive://instructions`.
-5. The browser is read-only: project routes are GET-only and the single POST
-   route (`/api/chat`) only queues chat text. Every edit still requires the
-   agent's MCP tools and `expectedRevision`.
+5. Point at a clip or frame: click a clip on the timeline, or click the ruler,
+   monitor frame, or timecode to select a frame. A target chip appears in the
+   chat composer; the message reaches the agent through `studio_wait` with the
+   structured target and a context line. Clicking a clip also opens the
+   read-only Clip Inspector with timing, source, properties, effects, and SVG
+   keyframe curves.
+6. Explore the Project Bin (left dock): thumbnails, durations, and used/unused
+   badges come from the current snapshot. Click an asset to highlight its clips
+   and dim the rest. Audio clips draw server-cached waveforms; the Mute/Sound
+   toggle controls audio during range playback.
+7. Use the History bar to scrub revisions and checkpoint chips. Earlier states
+   preview read-only with a banner and one-click Return to live; Pin keeps a
+   viewed revision while the agent continues, and unpinned views return to live
+   on the next revision. Each activity entry also has a "See previous" toggle
+   that ghosts the previous revision over the timeline with a compare slider.
+   There is no approve or revert control.
+8. Watch the Render Queue panel for export and preview jobs, progress, and ETA.
+   Finished exports have Verify (duration, streams, A/V sync, loudness, clipping,
+   black, freeze) and Open output through the studio's proxied artifact route.
+9. Transport keys work outside text inputs: Space play/pause, Left/Right step
+   one frame, Home/End, J/K/L shuttle, and M mute. When an agent edit falls
+   outside the visible timeline, an "agent is editing here" indicator appears.
+10. The browser is read-only: project routes are GET-only and the single POST
+    route (`/api/chat`) only queues chat text plus an optional target pointer.
+    Every edit still requires the agent's MCP tools and `expectedRevision`.
 
 The studio HTTP contract (`/api/state`, `/api/diff`, `/api/events`, `/api/chat`,
 and bounded preview routes) is covered by `apps/mcp-server/src/studio.test.ts`;

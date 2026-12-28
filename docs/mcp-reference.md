@@ -44,8 +44,13 @@ revision, changed IDs, warnings, and an undo token.
 
 `studio_wait` defaults to a 50 s long-poll and accepts `timeoutSeconds` from 1 to
 180; messages typed while the agent is busy are queued and returned at its next
-wait. The studio server (`--studio`) exposes GET-only project state/diff/SSE and
-bounded preview byte routes plus the single POST `/api/chat` mailbox.
+wait. Each returned user message carries `target` (nullable; `{ kind: "clip" | "frame",
+clipId, frame, timecode, label }` when the viewer clicked a clip or frame) and
+`context`, a one-line description of what the viewer pointed at in the project. The
+studio server (`--studio`) exposes GET-only project state/diff/SSE, revision and
+checkpoint snapshots, clip inspector details, asset thumbnails and audio waveforms,
+render-queue output/verification proxies, and bounded preview byte routes plus the
+single POST `/api/chat` mailbox.
 
 ## Rendering and jobs
 
