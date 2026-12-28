@@ -11,6 +11,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.publish.outputs.release_created }}
+      tag_name: ${{ steps.tag.outputs.tag_name }}
     steps:
       - name: Check for release marker
         id: release_marker
@@ -53,9 +56,32 @@ jobs:
           skip-github-release: true
 
       - name: Publish merged Release Please PR
+        id: publish
         if: steps.release_marker.outputs.result == 'release'
         uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           skip-github-pull-request: true
+
+      - name: Resolve published tag
+        id: tag
+        if: steps.publish.outputs.release_created == 'true'
+        shell: bash
+        run: |
+          tag="${{ steps.publish.outputs.tag_name }}"
+          if [ -z "$tag" ]; then
+            tag="kdenlive-mcp-v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag_name=$tag" >> "$GITHUB_OUTPUT"
+
+  artifacts:
+    needs: release
+    if: needs.release.outputs.release_created == 'true' && needs.release.outputs.tag_name != ''
+    uses: ./.github/workflows/release-artifacts.yml
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
