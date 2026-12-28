@@ -37,6 +37,8 @@ Usage: kdenlive-mcp [options]
   --http              Use authenticated loopback Streamable HTTP
   --port <number>     HTTP port (default: operating-system assigned)
   --token-file <path> HTTP bearer-token file
+  --studio            Start the read-only browser studio (prints one localhost URL)
+  --studio-port <n>   Studio port (default: 7600, random if busy)
   --doctor            Probe Node, Kdenlive/MLT, FFmpeg, services, and codecs
   --version           Print the version
   --help              Print this help
@@ -90,7 +92,34 @@ Usage: kdenlive-mcp [options]
     allowedRoots,
     stateRoot,
   });
+  let studioServer: import('node:http').Server | undefined;
+  if (process.argv.includes('--studio')) {
+    const { startStudioServer, studioUrl } = await import('./studio-server.js');
+    const tokenPath = resolve(join(stateRoot, 'studio-token'));
+    let studioToken: string;
+    try {
+      studioToken = (await readFile(tokenPath, 'utf8')).trim();
+    } catch {
+      studioToken = await createBearerToken(tokenPath);
+    }
+    const requestedPort = Number(argument('--studio-port') ?? 7600);
+    studioServer = await startStudioServer({
+      workspace,
+      token: studioToken,
+      port:
+        Number.isInteger(requestedPort) && requestedPort >= 0
+          ? requestedPort
+          : 7600,
+    });
+    process.stderr.write(
+      `Kdenlive MCP Studio (read-only) listening on ${studioUrl(studioServer, studioToken)}\n`,
+    );
+  }
   const shutdown = async (): Promise<void> => {
+    if (studioServer !== undefined)
+      await new Promise<void>((resolvePromise) =>
+        studioServer.close(() => resolvePromise()),
+      );
     await workspace.close();
     process.exitCode = 0;
   };

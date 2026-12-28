@@ -18,6 +18,9 @@ outputs using the Kdenlive/MLT and FFmpeg installation already on your computer.
   bounded artifacts.
 - Output duration, stream, A/V sync, loudness, clipping, black, and freeze checks.
 - MCP over stdio or authenticated loopback Streamable HTTP.
+- Optional read-only browser studio (`--studio`) with a Kdenlive-style live
+  timeline, monitor, activity feed, and chat mailbox (`studio_wait`,
+  `studio_say`, `studio_status`).
 - Automatic Kdenlive/MLT/FFmpeg discovery and an actionable doctor command.
 - Editable Kdenlive 26.12.x (document format 1.1, also opens in 26.04.x) and OTIO 0.18.1 export, plus reviewed import plans.
 - Versioned editing recipes and advisory, durable timeline diagnostics.

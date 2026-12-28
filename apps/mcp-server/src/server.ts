@@ -327,6 +327,66 @@ export function createMcpServer(options: ServerSessionOptions): McpServer {
     { capabilities: { logging: {} } },
   );
 
+  const events = workspace.events;
+  const originalRegisterTool = server.registerTool.bind(server) as unknown as (
+    ...args: unknown[]
+  ) => unknown;
+  const wrappedRegisterTool = ((...args: unknown[]) => {
+    const [name, config, callback] = args;
+    if (typeof name !== 'string' || typeof callback !== 'function')
+      return originalRegisterTool(...args);
+    const handler = callback as (...handlerArgs: unknown[]) => unknown;
+    const wrappedHandler = async (
+      ...handlerArgs: unknown[]
+    ): Promise<unknown> => {
+      const input = handlerArgs[0] as { projectId?: unknown } | undefined;
+      const projectId =
+        typeof input?.projectId === 'string' ? input.projectId : null;
+      const callId = events.publishToolStart({ tool: name, input, projectId });
+      try {
+        const result = await handler(...handlerArgs);
+        const structured = (result as { structuredContent?: unknown } | null)
+          ?.structuredContent as
+          | {
+              readonly ok?: unknown;
+              readonly data?: Record<string, unknown>;
+              readonly error?: { readonly message?: unknown };
+            }
+          | undefined;
+        const ok = structured?.ok !== false;
+        const data = structured?.data;
+        const revision =
+          typeof data?.revision === 'number' ? data.revision : null;
+        const resultProjectId =
+          name === 'project_create' && typeof data?.id === 'string'
+            ? data.id
+            : projectId;
+        events.publishToolEnd(callId, {
+          ok,
+          projectId: resultProjectId,
+          revision,
+          error:
+            ok || typeof structured?.error?.message !== 'string'
+              ? null
+              : structured.error.message,
+        });
+        return result;
+      } catch (error) {
+        events.publishToolEnd(callId, {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message.slice(0, 500)
+              : String(error),
+        });
+        throw error;
+      }
+    };
+    return originalRegisterTool(name, config, wrappedHandler);
+  }) as unknown;
+  (server as unknown as { registerTool: unknown }).registerTool =
+    wrappedRegisterTool;
+
   server.registerTool(
     'project_create',
     {
@@ -1062,6 +1122,61 @@ export function createMcpServer(options: ServerSessionOptions): McpServer {
     },
     ({ jobId }) =>
       guarded(async () => await workspace.verification(clientId, jobId)),
+  );
+
+  server.registerTool(
+    'studio_wait',
+    {
+      description:
+        'Long-poll the local studio chat mailbox for a user message or a project revision. Returns queued messages; times out safely after at most 180 seconds.',
+      inputSchema: {
+        projectId: projectId.optional(),
+        timeoutSeconds: z.number().int().min(1).max(180).default(60),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ projectId: id, timeoutSeconds }) =>
+      guarded(
+        async () =>
+          await workspace.studioWait({
+            ...(id === undefined ? {} : { projectId: id }),
+            timeoutSeconds,
+          }),
+      ),
+  );
+
+  server.registerTool(
+    'studio_say',
+    {
+      description:
+        'Post a short agent reply or status into the local studio chat panel.',
+      inputSchema: {
+        text: z.string().min(1).max(2_000),
+        projectId: projectId.optional(),
+      },
+      annotations: { destructiveHint: false, openWorldHint: false },
+    },
+    ({ text, projectId: id }) =>
+      guarded(() =>
+        workspace.studioSay({
+          text,
+          ...(id === undefined ? {} : { projectId: id }),
+        }),
+      ),
+  );
+
+  server.registerTool(
+    'studio_status',
+    {
+      description:
+        'Set a one-line presence status shown in the local studio watch view.',
+      inputSchema: {
+        text: z.string().min(1).max(200),
+        projectId: projectId.optional(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ text }) => guarded(() => workspace.studioStatus(text)),
   );
 
   server.registerResource(

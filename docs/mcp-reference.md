@@ -33,6 +33,20 @@ revision, changed IDs, warnings, and an undo token.
 | `interchange_import_plan`, `interchange_import_apply`, `interchange_import_discard` | Reviewed atomic interchange imports                      |
 | `timeline_diagnostics_submit`                                                       | Submit advisory durable timeline diagnostics             |
 
+## Read-only studio chat
+
+| Tool                                     | Purpose                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| `studio_wait`                            | Long-poll the local studio mailbox for a user message or revision |
+| `studio_say`                             | Post a short agent reply into the studio chat panel               |
+| `studio_status`                          | Set a one-line presence status shown in the studio watch view     |
+| `kdenlive://instructions` (studio rules) | Edit → `studio_say` → `studio_wait` loop for watched sessions     |
+
+`studio_wait` defaults to a 60 s long-poll and accepts `timeoutSeconds` from 1 to
+180; messages typed while the agent is busy are queued and returned at its next
+wait. The studio server (`--studio`) exposes GET-only project state/diff/SSE and
+bounded preview byte routes plus the single POST `/api/chat` mailbox.
+
 ## Rendering and jobs
 
 | Tool                                | Purpose                               |

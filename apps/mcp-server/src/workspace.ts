@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import {
   basename,
@@ -22,6 +23,7 @@ import {
   profileCatalog,
   resolveRuntimeExecutable,
   verifyOutput,
+  type PreviewArtifact,
   type RenderJob,
 } from '@kdenlive-mcp/render-core';
 import {
@@ -54,6 +56,9 @@ import {
   SpawnCommandRunner,
   probeCapabilities,
 } from '@kdenlive-mcp/runtime-probe';
+
+import { ProjectEventBus, type StudioJobView } from './studio-events.js';
+import { StudioMailbox, type StudioWaitResult } from './studio-mailbox.js';
 
 interface ProjectHandle {
   readonly id: string;
@@ -419,24 +424,31 @@ export interface WorkspaceOptions {
 export class WorkspaceService {
   readonly allowedRoots: readonly string[];
   readonly stateRoot: string;
+  readonly events = new ProjectEventBus();
+  readonly mailbox: StudioMailbox;
   readonly #projects = new Map<string, ProjectHandle>();
   readonly #jobs: RenderJobManager;
   readonly #owners: JobOwnershipStore;
   readonly #previews: PreviewPipeline;
   readonly #interchange: InterchangeStore;
   readonly #timelineDiagnostics: TimelineDiagnosticStore;
+  readonly #jobProjects = new Map<string, string>();
   #runner: Promise<void> | null = null;
   #capabilities: ReturnType<typeof probeCapabilities> | null = null;
 
   private constructor(options: WorkspaceOptions) {
     this.allowedRoots = options.allowedRoots.map((root) => resolve(root));
     this.stateRoot = resolve(options.stateRoot);
+    this.mailbox = new StudioMailbox(this.events);
     const meltCoordinator = new MeltExecutionCoordinator({
       lockPath: join(this.stateRoot, 'melt.lock'),
     });
     this.#jobs = new RenderJobManager(join(this.stateRoot, 'render-jobs'), {
       ...(options.meltPath === undefined ? {} : { meltPath: options.meltPath }),
       meltCoordinator,
+      onChange: (job) => {
+        this.#publishJob(job);
+      },
     });
     this.#owners = new JobOwnershipStore(
       join(this.stateRoot, 'ownership.sqlite'),
@@ -473,6 +485,7 @@ export class WorkspaceService {
 
   async close(): Promise<void> {
     await this.#runner;
+    this.mailbox.close();
     for (const handle of this.#projects.values()) handle.store.close();
     this.#projects.clear();
     this.#jobs.close();
@@ -500,7 +513,9 @@ export class WorkspaceService {
     });
     const store = await ProjectStore.create(root, project);
     this.#projects.set(project.id, { id: project.id, root, store });
-    return store.getProject();
+    const created = store.getProject();
+    this.events.registerProject(created, 'created');
+    return created;
   }
 
   async openProject(path: string): Promise<Project> {
@@ -513,6 +528,7 @@ export class WorkspaceService {
       return previous.store.getProject();
     }
     this.#projects.set(project.id, { id: project.id, root, store });
+    this.events.registerProject(project, 'opened');
     return project;
   }
 
@@ -541,11 +557,13 @@ export class WorkspaceService {
   ) {
     const handle = this.#handle(projectId);
     const result = await edit(handle.store.getProject());
-    return await commitEdit(handle.store, result, {
+    const committed = await commitEdit(handle.store, result, {
       expectedRevision,
       assistantId: clientId,
       operation,
     });
+    this.events.publishRevision(committed.project, operation);
+    return committed;
   }
 
   checkpoint(projectId: string, name: string): void {
@@ -558,19 +576,34 @@ export class WorkspaceService {
     expectedRevision: number,
     clientId: string,
   ) {
-    return await this.#handle(projectId).store.restoreCheckpoint(name, {
-      expectedRevision,
-      assistantId: clientId,
-      operation: 'checkpoint_restore',
-    });
+    const restored = await this.#handle(projectId).store.restoreCheckpoint(
+      name,
+      {
+        expectedRevision,
+        assistantId: clientId,
+        operation: 'checkpoint_restore',
+      },
+    );
+    this.events.publishRevision(restored.project, 'checkpoint_restore');
+    return restored;
   }
 
   async undo(projectId: string, expectedRevision: number, clientId: string) {
-    return await this.#handle(projectId).store.undo(clientId, expectedRevision);
+    const undone = await this.#handle(projectId).store.undo(
+      clientId,
+      expectedRevision,
+    );
+    this.events.publishRevision(undone.project, 'project_undo');
+    return undone;
   }
 
   async redo(projectId: string, expectedRevision: number, clientId: string) {
-    return await this.#handle(projectId).store.redo(clientId, expectedRevision);
+    const redone = await this.#handle(projectId).store.redo(
+      clientId,
+      expectedRevision,
+    );
+    this.events.publishRevision(redone.project, 'project_redo');
+    return redone;
   }
 
   async importMedia(input: {
@@ -602,6 +635,7 @@ export class WorkspaceService {
       operation: 'media_import',
       changedIds: imported.imported.map((asset) => asset.id),
     });
+    this.events.publishRevision(committed.project, 'media_import');
     return {
       ...committed,
       imported: imported.imported,
@@ -654,6 +688,7 @@ export class WorkspaceService {
       height: profile.video?.height ?? project.settings.height,
       verify: true,
     });
+    this.#trackJob(job, input.projectId);
     this.#scheduleJobs();
     return job;
   }
@@ -728,6 +763,7 @@ export class WorkspaceService {
       fps: project.settings.fps,
       verify: false,
     });
+    this.#trackJob(job, input.projectId);
     this.#scheduleJobs();
     return job;
   }
@@ -1003,7 +1039,7 @@ export class WorkspaceService {
         throw new Error(
           'Interchange plan revision does not match the reviewed revision',
         );
-      return await this.#handle(stored.projectId).store.mutate(
+      const applied = await this.#handle(stored.projectId).store.mutate(
         () => stored.plan.project,
         {
           expectedRevision: input.expectedRevision,
@@ -1013,6 +1049,8 @@ export class WorkspaceService {
           warnings: stored.plan.fidelity.map((item) => item.code),
         },
       );
+      this.events.publishRevision(applied.project, 'interchange_import_apply');
+      return applied;
     }
     if (stored.destinationPath === null || stored.destinationName === null)
       throw new Error('Interchange plan has no destination');
@@ -1031,6 +1069,7 @@ export class WorkspaceService {
       root: stored.destinationPath,
       store,
     });
+    this.events.registerProject(project, 'created');
     return project;
   }
 
@@ -1047,6 +1086,169 @@ export class WorkspaceService {
     if (details.size > 32 * 1024 * 1024)
       throw new Error('Artifact exceeds 32 MiB resource limit');
     return await readFile(artifact.path);
+  }
+
+  studioState(projectId?: string) {
+    const state = this.events.state(projectId);
+    return {
+      ...state,
+      chat: this.mailbox.history(),
+      preview: this.studioPreviewAvailability(),
+      settings: { rangeQuality: '480p' as const },
+    };
+  }
+
+  studioPostMessage(input: {
+    readonly projectId?: string;
+    readonly text: string;
+  }) {
+    return this.mailbox.postUserMessage({
+      text: input.text,
+      projectId: input.projectId ?? null,
+    });
+  }
+
+  studioSay(input: { readonly projectId?: string; readonly text: string }) {
+    return this.mailbox.agentSay({
+      text: input.text,
+      projectId: input.projectId ?? null,
+    });
+  }
+
+  studioStatus(text: string) {
+    return this.events.setExplicitStatus(text);
+  }
+
+  async studioWait(input: {
+    readonly projectId?: string;
+    readonly timeoutSeconds?: number;
+  }): Promise<StudioWaitResult> {
+    return await this.mailbox.wait({
+      ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+      ...(input.timeoutSeconds === undefined
+        ? {}
+        : { timeoutMs: input.timeoutSeconds * 1000 }),
+    });
+  }
+
+  studioPreviewAvailability(): {
+    readonly melt: boolean;
+    readonly ffmpeg: boolean;
+  } {
+    return {
+      melt: existsSync(resolveRuntimeExecutable('melt')),
+      ffmpeg: existsSync(resolveRuntimeExecutable('ffmpeg')),
+    };
+  }
+
+  async studioPreviewStill(input: {
+    readonly projectId: string;
+    readonly frame: number;
+    readonly width?: number;
+  }): Promise<{
+    readonly bytes: Buffer;
+    readonly artifact: PreviewArtifact;
+    readonly width: number;
+    readonly height: number;
+  }> {
+    if (this.#jobs.hasActiveExports()) throw new MeltBusyError();
+    if (!Number.isSafeInteger(input.frame) || input.frame < 0)
+      throw new RangeError('Preview frame must be a nonnegative integer');
+    const handle = this.#handle(input.projectId);
+    const project = handle.store.getProject();
+    const targetWidth = Math.max(
+      160,
+      Math.min(1920, Math.round(input.width ?? 960)),
+    );
+    const targetHeight = Math.max(
+      2,
+      Math.round(
+        (targetWidth * project.settings.height) / project.settings.width / 2,
+      ) * 2,
+    );
+    const artifact = await this.#previews.renderFrame(
+      project,
+      input.frame,
+      { projectRoot: handle.root },
+      { width: targetWidth, height: targetHeight },
+    );
+    const bytes = await this.#readPreviewArtifact(
+      artifact.path,
+      32 * 1024 * 1024,
+    );
+    return { bytes, artifact, width: targetWidth, height: targetHeight };
+  }
+
+  async studioPreviewRange(input: {
+    readonly projectId: string;
+    readonly start: number;
+    readonly end: number;
+    readonly quality?: '480p' | '720p';
+  }): Promise<{
+    readonly bytes: Buffer;
+    readonly artifact: PreviewArtifact;
+    readonly width: number;
+    readonly height: number;
+  }> {
+    if (this.#jobs.hasActiveExports()) throw new MeltBusyError();
+    if (
+      !Number.isSafeInteger(input.start) ||
+      !Number.isSafeInteger(input.end) ||
+      input.start < 0 ||
+      input.end <= input.start
+    )
+      throw new RangeError('Preview range is invalid');
+    if (input.end - input.start > 1_800)
+      throw new RangeError('Preview range cannot exceed 1800 frames');
+    const handle = this.#handle(input.projectId);
+    const project = handle.store.getProject();
+    const requestedHeight = input.quality === '720p' ? 720 : 480;
+    const height = Math.max(
+      2,
+      Math.min(project.settings.height, requestedHeight),
+    );
+    const width = Math.max(
+      2,
+      Math.round(
+        (height * project.settings.width) / project.settings.height / 2,
+      ) * 2,
+    );
+    const artifact = await this.#previews.renderRange(
+      project,
+      { start: input.start, end: input.end, width, height },
+      { projectRoot: handle.root },
+    );
+    const bytes = await this.#readPreviewArtifact(
+      artifact.path,
+      64 * 1024 * 1024,
+    );
+    return { bytes, artifact, width, height };
+  }
+
+  async #readPreviewArtifact(path: string, limit: number): Promise<Buffer> {
+    const details = await stat(path);
+    if (details.size > limit)
+      throw new Error('Preview artifact exceeds resource limit');
+    return await readFile(path);
+  }
+
+  #publishJob(job: RenderJob): void {
+    const view: StudioJobView = {
+      id: job.id,
+      projectId: this.#jobProjects.get(job.id) ?? null,
+      kind: job.kind,
+      status: job.status,
+      progress: job.progress,
+      error: job.error,
+      createdAt: job.createdAt,
+      updatedAt: job.updatedAt,
+    };
+    this.events.publishJob(view);
+  }
+
+  #trackJob(job: RenderJob, projectId: string): void {
+    this.#jobProjects.set(job.id, projectId);
+    this.#publishJob(job);
   }
 
   #handle(projectId: string): ProjectHandle {

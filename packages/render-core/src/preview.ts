@@ -107,10 +107,15 @@ export class PreviewPipeline {
     project: Project,
     frame: number,
     compilerOptions: CompilerOptions,
+    options: { readonly width?: number; readonly height?: number } = {},
   ): Promise<PreviewArtifact> {
     if (!Number.isSafeInteger(frame) || frame < 0)
       throw new RangeError('Preview frame must be nonnegative');
-    const key = this.#key(project, 'frame', { frame });
+    const key = this.#key(project, 'frame', { frame, ...options });
+    const scaling =
+      options.width !== undefined && options.height !== undefined
+        ? [`s=${String(options.width)}x${String(options.height)}`]
+        : [];
     return await this.#cachedArtifact(
       'frame',
       key,
@@ -129,6 +134,7 @@ export class PreviewPipeline {
             'vcodec=png',
             `vframes=${String(frame + 1)}`,
             'update=1',
+            ...scaling,
             'real_time=-1',
             'terminate_on_pause=1',
           ]);

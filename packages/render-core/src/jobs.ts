@@ -141,6 +141,7 @@ export class RenderJobManager {
   readonly #ownerId: string;
   readonly #leaseMs: number;
   readonly #heartbeatMs: number;
+  readonly #onChange: ((job: RenderJob) => void) | undefined;
 
   constructor(
     root: string,
@@ -152,6 +153,7 @@ export class RenderJobManager {
       readonly ownerId?: string;
       readonly leaseMs?: number;
       readonly heartbeatMs?: number;
+      readonly onChange?: (job: RenderJob) => void;
     } = {},
   ) {
     this.root = resolve(root);
@@ -163,6 +165,7 @@ export class RenderJobManager {
     this.#ownerId = options.ownerId ?? randomUUID();
     this.#leaseMs = options.leaseMs ?? 15_000;
     this.#heartbeatMs = options.heartbeatMs ?? 3_000;
+    this.#onChange = options.onChange;
     this.#database = new DatabaseSync(join(this.root, 'jobs.sqlite'));
     this.#database.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
     this.#database.exec(`
@@ -538,6 +541,7 @@ export class RenderJobManager {
         new Date().toISOString(),
         id,
       );
+    this.#onChange?.(this.get(id));
   }
 
   #updateOwned(
@@ -566,6 +570,7 @@ export class RenderJobManager {
         this.#ownerId,
         attemptId,
       );
+    this.#onChange?.(this.get(id));
   }
 
   #acquireLease(): boolean {
