@@ -153,6 +153,29 @@ function historySelector(url: URL): {
   return {};
 }
 
+function parseByteRange(
+  header: string | undefined,
+  size: number,
+): { readonly start: number; readonly end: number } | 'invalid' | null {
+  if (header === undefined) return null;
+  const match = /^bytes=(\d*)-(\d*)$/u.exec(header.trim());
+  if (match === null) return 'invalid';
+  const rawStart = match[1] ?? '';
+  const rawEnd = match[2] ?? '';
+  if ((rawStart === '' && rawEnd === '') || size <= 0) return 'invalid';
+  if (rawStart === '') {
+    const suffix = Number(rawEnd);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return 'invalid';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(rawStart);
+  const end = rawEnd === '' ? size - 1 : Math.min(Number(rawEnd), size - 1);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end))
+    return 'invalid';
+  if (start > end || start >= size) return 'invalid';
+  return { start, end };
+}
+
 function parseChatTarget(value: unknown): StudioChatTarget | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'object') throw new RangeError('Invalid target');
@@ -483,11 +506,13 @@ export async function startStudioServer(
     if (pathname === '/api/inspector') {
       const projectId = url.searchParams.get('projectId');
       const clipId = url.searchParams.get('clipId');
+      const selector = historySelector(url);
       if (
         projectId === null ||
         clipId === null ||
         clipId.length === 0 ||
-        clipId.length > 100
+        clipId.length > 100 ||
+        selector === null
       ) {
         sendError(
           res,
@@ -501,7 +526,7 @@ export async function startStudioServer(
         sendJson(res, 200, {
           ok: true,
           projectId,
-          detail: workspace.studioClipDetail(projectId, clipId),
+          detail: workspace.studioClipDetail(projectId, clipId, selector),
         });
       } catch (error) {
         sendError(
@@ -519,11 +544,13 @@ export async function startStudioServer(
       const projectId = url.searchParams.get('projectId');
       const assetId = url.searchParams.get('assetId');
       const width = integerParam(url, 'width', { min: 64, max: 640 }) ?? 160;
+      const selector = historySelector(url);
       if (
         projectId === null ||
         assetId === null ||
         assetId.length === 0 ||
-        assetId.length > 100
+        assetId.length > 100 ||
+        selector === null
       ) {
         sendError(
           res,
@@ -538,6 +565,7 @@ export async function startStudioServer(
           projectId,
           assetId,
           width,
+          ...selector,
         });
         res.writeHead(200, {
           ...SECURITY_HEADERS,
@@ -566,11 +594,13 @@ export async function startStudioServer(
       const projectId = url.searchParams.get('projectId');
       const assetId = url.searchParams.get('assetId');
       const points = integerParam(url, 'points', { min: 64, max: 2000 }) ?? 400;
+      const selector = historySelector(url);
       if (
         projectId === null ||
         assetId === null ||
         assetId.length === 0 ||
-        assetId.length > 100
+        assetId.length > 100 ||
+        selector === null
       ) {
         sendError(
           res,
@@ -587,6 +617,7 @@ export async function startStudioServer(
             projectId,
             assetId,
             points,
+            ...selector,
           }),
         });
       } catch (error) {
@@ -660,14 +691,36 @@ export async function startStudioServer(
       }
       try {
         const artifact = await workspace.studioJobArtifact(projectId, jobId);
-        res.writeHead(200, {
+        const range = parseByteRange(req.headers.range, artifact.size);
+        if (range === 'invalid') {
+          sendError(
+            res,
+            416,
+            'RANGE_NOT_SATISFIABLE',
+            'Requested range is not satisfiable',
+            { 'content-range': `bytes */${String(artifact.size)}` },
+          );
+          return;
+        }
+        const start = range === null ? 0 : range.start;
+        const end = range === null ? artifact.size - 1 : range.end;
+        const headers: Record<string, string> = {
           ...SECURITY_HEADERS,
           'content-type': artifact.contentType,
-          'content-length': artifact.size,
+          'content-length': String(artifact.size === 0 ? 0 : end - start + 1),
           'cache-control': 'no-store',
+          'accept-ranges': 'bytes',
           'content-disposition': `inline; filename="${artifact.name.replaceAll('"', '')}"`,
-        });
-        const stream = createReadStream(artifact.path);
+        };
+        if (range !== null)
+          headers['content-range'] =
+            `bytes ${String(start)}-${String(end)}/${String(artifact.size)}`;
+        res.writeHead(range === null ? 200 : 206, headers);
+        if (artifact.size === 0) {
+          res.end();
+          return;
+        }
+        const stream = createReadStream(artifact.path, { start, end });
         stream.on('error', () => {
           if (!res.destroyed) res.destroy();
         });

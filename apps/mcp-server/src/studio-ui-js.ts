@@ -47,6 +47,8 @@ export const STUDIO_JS = `(function () {
     toastTimer: null,
     history: { revisions: [], checkpoints: [], currentRevision: null },
     historyView: null,
+    historySeq: 0,
+    historySliderTimer: null,
     ghost: null,
     selection: null,
     inspector: null,
@@ -274,6 +276,14 @@ export const STUDIO_JS = `(function () {
       }
     }
     return path + (query.length ? '?' + query.join('&') : '');
+  }
+
+  function withHistory(params) {
+    if (state.historyView) {
+      if (state.historyView.checkpoint) params.checkpoint = state.historyView.checkpoint;
+      else params.revision = state.historyView.revision;
+    }
+    return params;
   }
 
   function fpsRatio() {
@@ -785,6 +795,7 @@ export const STUDIO_JS = `(function () {
       chunks.push({ start: cursor, end: end });
       cursor = end;
     }
+    if (cursor < limitEnd) showToast('Preview playback is limited to the first ' + chunks.length + ' segments');
     return chunks;
   }
 
@@ -1144,7 +1155,7 @@ export const STUDIO_JS = `(function () {
   function requestWaveform(assetId) {
     if (state.waveforms[assetId] || state.waveformPending[assetId]) return;
     state.waveformPending[assetId] = true;
-    fetch(api('/api/waveform', { projectId: state.projectId, assetId: assetId, points: 400 }))
+    fetch(api('/api/waveform', withHistory({ projectId: state.projectId, assetId: assetId, points: 400 })))
       .then(function (response) { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
       .then(function (payload) {
         state.waveformPending[assetId] = false;
@@ -1414,7 +1425,7 @@ export const STUDIO_JS = `(function () {
   function fetchInspector(clipId) {
     state.inspector = { loading: true, clipId: clipId };
     renderInspector();
-    fetch(api('/api/inspector', { projectId: state.projectId, clipId: clipId }))
+    fetch(api('/api/inspector', withHistory({ projectId: state.projectId, clipId: clipId })))
       .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
       .then(function (result) {
         if (!state.selection || state.selection.clipId !== clipId) return;
@@ -1629,7 +1640,7 @@ export const STUDIO_JS = `(function () {
         var img = document.createElement('img');
         img.alt = '';
         img.loading = 'lazy';
-        img.src = api('/api/asset/thumbnail', { projectId: state.projectId, assetId: asset.id, width: 160 });
+        img.src = api('/api/asset/thumbnail', withHistory({ projectId: state.projectId, assetId: asset.id, width: 160 }));
         img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
         thumb.appendChild(img);
       }
@@ -1734,37 +1745,43 @@ export const STUDIO_JS = `(function () {
     state.ghost = null;
     renderAllPanels();
     renderTimeline(null, state.previous);
+    if (state.selection && state.selection.kind === 'clip' && state.selection.clipId) fetchInspector(state.selection.clipId);
     scheduleStill(0);
   }
 
   function viewRevision(revision, keepPin) {
     if (!state.projectId) return;
+    var seq = ++state.historySeq;
     var pinned = keepPin ? !!(state.historyView && state.historyView.pinned) : false;
     fetch(api('/api/snapshot', { projectId: state.projectId, revision: revision }))
       .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
       .then(function (result) {
+        if (seq !== state.historySeq) return;
         if (!result.ok || !result.body || !result.body.ok) { showToast('Could not load rev ' + revision); return; }
         applyHistoricalSnapshot(result.body.snapshot, result.body.diff, {
           kind: 'revision', revision: result.body.revision, checkpoint: null, pinned: pinned
         });
       })
-      .catch(function () { showToast('Could not load rev ' + revision); });
+      .catch(function () { if (seq === state.historySeq) showToast('Could not load rev ' + revision); });
   }
 
   function viewCheckpoint(name) {
     if (!state.projectId) return;
+    var seq = ++state.historySeq;
     fetch(api('/api/snapshot', { projectId: state.projectId, checkpoint: name }))
       .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
       .then(function (result) {
+        if (seq !== state.historySeq) return;
         if (!result.ok || !result.body || !result.body.ok) { showToast('Could not load checkpoint'); return; }
         applyHistoricalSnapshot(result.body.snapshot, null, {
           kind: 'checkpoint', revision: result.body.revision, checkpoint: name, pinned: false
         });
       })
-      .catch(function () { showToast('Could not load checkpoint'); });
+      .catch(function () { if (seq === state.historySeq) showToast('Could not load checkpoint'); });
   }
 
   function returnToLive() {
+    state.historySeq += 1;
     if (!state.historyView) return;
     if (!state.live) { state.historyView = null; fetchState(false); return; }
     if (state.playing) stopPlayback(false);
@@ -1803,6 +1820,7 @@ export const STUDIO_JS = `(function () {
       return;
     }
     if (state.historyView) state.historyView = null;
+    state.historySeq += 1;
     var previous = state.snapshot;
     state.previous = previous;
     state.snapshot = snapshot;
@@ -1858,6 +1876,7 @@ export const STUDIO_JS = `(function () {
         return;
       }
       if (state.historyView) state.historyView = null;
+      state.historySeq += 1;
       var previous = state.snapshot;
       if (previous && previous.projectId !== incoming.projectId) {
         state.selection = null;
@@ -2197,11 +2216,13 @@ export const STUDIO_JS = `(function () {
   }
 
   function shuttleStop() {
+    var wasShuttling = state.shuttle.timer !== null;
     if (state.shuttle.timer) { clearInterval(state.shuttle.timer); state.shuttle.timer = null; }
     state.shuttle.direction = 0;
     state.shuttle.speed = 1;
     var video = $('monitor-video');
     if (video) { try { video.playbackRate = 1; } catch (e) {} }
+    if (wasShuttling && !state.playing && state.snapshot) scheduleStill(0);
   }
 
   function shuttleForward() {
@@ -2234,6 +2255,7 @@ export const STUDIO_JS = `(function () {
       state.playhead = Math.max(0, state.playhead - delta);
       updatePlayheadDom(true);
       $('timecode').textContent = timecode(state.playhead);
+      scheduleStill(150);
       if (state.playhead <= 0) {
         shuttleStop();
         scheduleStill(0);
@@ -2344,7 +2366,13 @@ export const STUDIO_JS = `(function () {
     $('history-slider').addEventListener('input', function (event) {
       var list = state.history.revisions || [];
       var index = Number(event.target.value);
-      if (list[index]) viewRevision(list[index].revision, true);
+      if (!list[index]) return;
+      var revision = list[index].revision;
+      if (state.historySliderTimer) clearTimeout(state.historySliderTimer);
+      state.historySliderTimer = setTimeout(function () {
+        state.historySliderTimer = null;
+        viewRevision(revision, true);
+      }, 100);
     });
     $('btn-live').addEventListener('click', returnToLive);
     $('history-pin').addEventListener('change', function (event) {

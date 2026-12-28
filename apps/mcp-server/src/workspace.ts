@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import {
   mkdir,
   readFile,
+  readdir,
   realpath,
   rename,
   rm,
@@ -91,6 +92,8 @@ interface JobMetadata {
   readonly height?: number;
   readonly verify: boolean;
 }
+
+const MEDIA_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 
 function contains(root: string, candidate: string): boolean {
   const normalizedRoot =
@@ -474,6 +477,7 @@ export class WorkspaceService {
   readonly #ffmpegPath: string;
   readonly #mediaCacheDir: string;
   readonly #mediaJobs = new Map<string, Promise<unknown>>();
+  #mediaQueue: Promise<void> = Promise.resolve();
   #runner: Promise<void> | null = null;
   #capabilities: ReturnType<typeof probeCapabilities> | null = null;
 
@@ -1290,8 +1294,13 @@ export class WorkspaceService {
     };
   }
 
-  studioClipDetail(projectId: string, clipId: string): StudioClipDetail {
-    const detail = buildStudioClipDetail(this.project(projectId), clipId);
+  studioClipDetail(
+    projectId: string,
+    clipId: string,
+    selector: { readonly revision?: number; readonly checkpoint?: string } = {},
+  ): StudioClipDetail {
+    const { project } = this.#studioProject(projectId, selector);
+    const detail = buildStudioClipDetail(project, clipId);
     if (detail === null) throw new RangeError(`Clip not found: ${clipId}`);
     return detail;
   }
@@ -1305,12 +1314,12 @@ export class WorkspaceService {
     readonly metrics: VerificationReport['metrics'];
     readonly checkedAt: string;
   }> {
-    const cached = this.#jobVerifications.get(jobId);
-    if (cached !== undefined)
-      return { ...cached.report, checkedAt: cached.checkedAt };
     const metadata = this.#owners.metadata(jobId);
     if (metadata === null || metadata.projectId !== projectId)
       throw new Error('Job not found');
+    const cached = this.#jobVerifications.get(jobId);
+    if (cached !== undefined)
+      return { ...cached.report, checkedAt: cached.checkedAt };
     if (!metadata.verify)
       throw new RangeError('Verification is only available for export jobs');
     const job = this.#jobs.get(jobId);
@@ -1380,8 +1389,11 @@ export class WorkspaceService {
     return { path: job.outputPath, name, size: details.size, contentType };
   }
 
-  #assetMediaPath(handle: ProjectHandle, assetId: string): Promise<string> {
-    const project = handle.store.getProject();
+  #assetMediaPath(
+    handle: ProjectHandle,
+    project: Project,
+    assetId: string,
+  ): Promise<string> {
     const asset = project.assets.find((item) => item.id === assetId);
     if (asset === undefined)
       return Promise.reject(new RangeError(`Asset not found: ${assetId}`));
@@ -1390,6 +1402,52 @@ export class WorkspaceService {
         ? resolve(handle.root, asset.location.path)
         : asset.location.path;
     return this.#containedMediaPath(path);
+  }
+
+  async #withMediaSlot<T>(run: () => Promise<T>): Promise<T> {
+    const previous = this.#mediaQueue;
+    let release: () => void = () => undefined;
+    this.#mediaQueue = new Promise<void>((resolvePromise) => {
+      release = resolvePromise;
+    });
+    await previous;
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  }
+
+  async #pruneMediaCache(keep: string): Promise<void> {
+    try {
+      const entries = await readdir(this.#mediaCacheDir);
+      const files: {
+        readonly path: string;
+        readonly size: number;
+        readonly mtimeMs: number;
+      }[] = [];
+      for (const entry of entries) {
+        if (entry.includes('.tmp')) continue;
+        const path = join(this.#mediaCacheDir, entry);
+        try {
+          const info = await stat(path);
+          if (info.isFile())
+            files.push({ path, size: info.size, mtimeMs: info.mtimeMs });
+        } catch {
+          // Skip entries removed by a concurrent request.
+        }
+      }
+      let total = files.reduce((sum, file) => sum + file.size, 0);
+      const sorted = [...files].sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const file of sorted) {
+        if (total <= MEDIA_CACHE_MAX_BYTES) break;
+        if (file.path === keep) continue;
+        await rm(file.path, { force: true });
+        total -= file.size;
+      }
+    } catch {
+      // Cache eviction is best effort; the analysis already succeeded.
+    }
   }
 
   async #containedMediaPath(path: string): Promise<string> {
@@ -1406,16 +1464,26 @@ export class WorkspaceService {
     readonly projectId: string;
     readonly assetId: string;
     readonly width?: number;
+    readonly revision?: number;
+    readonly checkpoint?: string;
   }): Promise<{ readonly bytes: Buffer; readonly contentType: 'image/png' }> {
-    const handle = this.#handle(input.projectId);
-    const project = handle.store.getProject();
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
     const asset = project.assets.find((item) => item.id === input.assetId);
     if (asset === undefined)
       throw new RangeError(`Asset not found: ${input.assetId}`);
     if (asset.kind === 'audio')
       throw new RangeError('Audio assets have no thumbnail');
     const width = Math.max(64, Math.min(640, Math.round(input.width ?? 160)));
-    const mediaPath = await this.#assetMediaPath(handle, input.assetId);
+    const mediaPath = await this.#assetMediaPath(
+      handle,
+      project,
+      input.assetId,
+    );
     await mkdir(this.#mediaCacheDir, { recursive: true });
     const cached = join(
       this.#mediaCacheDir,
@@ -1428,20 +1496,23 @@ export class WorkspaceService {
       const work = (async (): Promise<void> => {
         const temporary = `${cached}.${randomUUID()}.tmp.png`;
         try {
-          const result = await this.#mediaExecutor.run(this.#ffmpegPath, [
-            '-v',
-            'error',
-            '-y',
-            '-ss',
-            '0',
-            '-i',
-            mediaPath,
-            '-frames:v',
-            '1',
-            '-vf',
-            `scale=${String(width)}:-2`,
-            temporary,
-          ]);
+          const result = await this.#withMediaSlot(
+            async () =>
+              await this.#mediaExecutor.run(this.#ffmpegPath, [
+                '-v',
+                'error',
+                '-y',
+                '-ss',
+                '0',
+                '-i',
+                mediaPath,
+                '-frames:v',
+                '1',
+                '-vf',
+                `scale=${String(width)}:-2`,
+                temporary,
+              ]),
+          );
           if (result.exitCode !== 0)
             throw new Error(
               `Thumbnail generation failed: ${result.stderr.slice(-400)}`,
@@ -1457,6 +1528,7 @@ export class WorkspaceService {
       } finally {
         this.#mediaJobs.delete(lockKey);
       }
+      await this.#pruneMediaCache(cached);
     }
     return {
       bytes: await readFile(cached),
@@ -1468,6 +1540,8 @@ export class WorkspaceService {
     readonly projectId: string;
     readonly assetId: string;
     readonly points?: number;
+    readonly revision?: number;
+    readonly checkpoint?: string;
   }): Promise<{
     readonly assetId: string;
     readonly points: number;
@@ -1475,8 +1549,12 @@ export class WorkspaceService {
     readonly durationSeconds: number | null;
     readonly sampleRate: number;
   }> {
-    const handle = this.#handle(input.projectId);
-    const project = handle.store.getProject();
+    const { handle, project } = this.#studioProject(input.projectId, {
+      ...(input.revision === undefined ? {} : { revision: input.revision }),
+      ...(input.checkpoint === undefined
+        ? {}
+        : { checkpoint: input.checkpoint }),
+    });
     const asset = project.assets.find((item) => item.id === input.assetId);
     if (asset === undefined)
       throw new RangeError(`Asset not found: ${input.assetId}`);
@@ -1485,7 +1563,11 @@ export class WorkspaceService {
       64,
       Math.min(2000, Math.round(input.points ?? 400)),
     );
-    const mediaPath = await this.#assetMediaPath(handle, input.assetId);
+    const mediaPath = await this.#assetMediaPath(
+      handle,
+      project,
+      input.assetId,
+    );
     await mkdir(this.#mediaCacheDir, { recursive: true });
     const cached = join(
       this.#mediaCacheDir,
@@ -1501,40 +1583,55 @@ export class WorkspaceService {
           `${asset.sha256}-${randomUUID()}.pcm`,
         );
         try {
-          const result = await this.#mediaExecutor.run(this.#ffmpegPath, [
-            '-v',
-            'error',
-            '-y',
-            '-i',
-            mediaPath,
-            '-vn',
-            '-ac',
-            '1',
-            '-ar',
-            '8000',
-            '-f',
-            's16le',
-            temporary,
-          ]);
+          const result = await this.#withMediaSlot(
+            async () =>
+              await this.#mediaExecutor.run(this.#ffmpegPath, [
+                '-v',
+                'error',
+                '-y',
+                '-i',
+                mediaPath,
+                '-vn',
+                '-ac',
+                '1',
+                '-ar',
+                '8000',
+                '-f',
+                's16le',
+                temporary,
+              ]),
+          );
           if (result.exitCode !== 0)
             throw new Error(
               `Waveform analysis failed: ${result.stderr.slice(-400)}`,
             );
-          const raw = await readFile(temporary);
-          const sampleCount = Math.floor(raw.length / 2);
+          const info = await stat(temporary);
+          const sampleCount = Math.floor(info.size / 2);
           if (sampleCount === 0) throw new RangeError('Asset has no audio');
-          const peaks: number[] = [];
           const bucket = Math.max(1, Math.ceil(sampleCount / points));
-          for (let point = 0; point < points; point += 1) {
-            const start = point * bucket;
-            const end = Math.min(sampleCount, start + bucket);
-            let max = 0;
-            for (let sample = start; sample < end; sample += 1) {
-              const value = Math.abs(raw.readInt16LE(sample * 2));
-              if (value > max) max = value;
+          const maxima = new Array<number>(points).fill(0);
+          let pending = Buffer.alloc(0);
+          let sampleIndex = 0;
+          for await (const chunk of createReadStream(temporary)) {
+            const data = chunk as Buffer;
+            const buffer =
+              pending.length === 0 ? data : Buffer.concat([pending, data]);
+            const usable = buffer.length - (buffer.length % 2);
+            for (let offset = 0; offset < usable; offset += 2) {
+              const value = Math.abs(buffer.readInt16LE(offset));
+              const point = Math.min(
+                points - 1,
+                Math.floor(sampleIndex / bucket),
+              );
+              if (value > (maxima[point] ?? 0)) maxima[point] = value;
+              sampleIndex += 1;
             }
-            peaks.push(Number((max / 32768).toFixed(3)));
+            pending =
+              usable === buffer.length
+                ? Buffer.alloc(0)
+                : Buffer.from(buffer.subarray(usable));
           }
+          const peaks = maxima.map((max) => Number((max / 32768).toFixed(3)));
           const payload = {
             assetId: asset.id,
             points,
@@ -1555,6 +1652,7 @@ export class WorkspaceService {
       } finally {
         this.#mediaJobs.delete(lockKey);
       }
+      await this.#pruneMediaCache(cached);
     }
     return JSON.parse(await readFile(cached, 'utf8')) as {
       readonly assetId: string;

@@ -657,6 +657,33 @@ describe('studio server and mailbox', () => {
         )
       ).status,
     ).toBe(404);
+    expect(
+      (
+        await fetch(
+          withToken(base, `/api/snapshot?projectId=${projectId}&revision=abc`),
+        )
+      ).status,
+    ).toBe(400);
+    const otherProject = await createProject(base, root, client, 'wave2-other');
+    const submission = envelope<{ id: string }>(
+      await client.callTool({
+        name: 'render_submit',
+        arguments: {
+          projectId,
+          profileId: 'youtube-1080p',
+          outputName: 'cross-project',
+          maxAttempts: 1,
+        },
+      }),
+    );
+    expect(submission.ok).toBe(true);
+    const submittedJobId = String(submission.data?.id);
+    for (const route of [
+      `/api/job/verify?projectId=${otherProject}&jobId=${submittedJobId}`,
+      `/api/job/output?projectId=${otherProject}&jobId=${submittedJobId}`,
+    ]) {
+      expect((await fetch(withToken(base, route))).status).toBe(404);
+    }
     for (const route of [
       `/api/revisions?projectId=${projectId}`,
       `/api/snapshot?projectId=${projectId}&revision=1`,
