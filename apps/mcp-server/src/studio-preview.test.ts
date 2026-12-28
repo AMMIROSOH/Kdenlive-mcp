@@ -24,7 +24,7 @@ function hasRealMelt(): boolean {
     timeout: 10_000,
   });
   if (probe.status !== 0) return false;
-  return /(?:melt|mlt)/iu.test(`${probe.stdout}${probe.stderr}`);
+  return /meltytech/iu.test(`${probe.stdout}${probe.stderr}`);
 }
 
 const suite = hasRealMelt() ? describe : describe.skip;
