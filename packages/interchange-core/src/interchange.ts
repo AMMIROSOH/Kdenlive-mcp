@@ -503,9 +503,10 @@ function encodedProject(project: Project, target: string): string {
 function fidelityFor(
   project: Project,
   format: InterchangeFormat,
+  kdenlivePlan?: TransitionExportPlan,
 ): FidelityIssue[] {
   if (format === 'kdenlive') {
-    const transitionPlan = planKdenliveTransitions(project);
+    const transitionPlan = kdenlivePlan ?? planKdenliveTransitions(project);
     const issuesByTransition = new Map(
       transitionPlan.issues.flatMap((issue) =>
         issue.entityId === undefined ? [] : [[issue.entityId, issue] as const],
@@ -772,7 +773,9 @@ function exportKdenlive(
   project: Project,
   captionFilterPath: string,
   mediaRoot?: string,
+  transitionPlan?: TransitionExportPlan,
 ): string {
+  const plan = transitionPlan ?? planKdenliveTransitions(project);
   const duration = Math.max(
     1,
     ...project.tracks.flatMap((track) =>
@@ -812,8 +815,22 @@ function exportKdenlive(
       { producer: `producer${String(index)}`, binId: index + 2 },
     ]),
   );
+  const maxSourceOut = new Map<string, number>();
+  for (const layout of plan.tracks.values())
+    for (const segment of layout.clips)
+      maxSourceOut.set(
+        segment.clip.assetId,
+        Math.max(
+          maxSourceOut.get(segment.clip.assetId) ?? 0,
+          segment.sourceOut,
+        ),
+      );
   const producerLines = project.assets.flatMap((asset, index) => {
-    const durationFrames = Math.max(1, asset.probe.durationFrames ?? duration);
+    const durationFrames = Math.max(
+      1,
+      asset.probe.durationFrames ??
+        Math.max(duration, maxSourceOut.get(asset.id) ?? 0),
+    );
     return [
       `  <producer id="producer${String(index)}" in="0" out="${String(durationFrames - 1)}">`,
       '    <property name="mlt_service">avformat-novalidate</property>',
@@ -828,13 +845,12 @@ function exportKdenlive(
   const captions = [...project.captions].sort(
     (a, b) => a.start - b.start || a.id.localeCompare(b.id),
   );
-  const transitionPlan = planKdenliveTransitions(project);
   const timelineLines: string[] = [];
   tracks.forEach((track, trackIndex) => {
     const firstPlaylist = trackIndex * 2;
     const secondPlaylist = firstPlaylist + 1;
     const hide = track.kind === 'video' ? 'audio' : 'video';
-    const layout = transitionPlan.tracks.get(track.id) ?? {
+    const layout = plan.tracks.get(track.id) ?? {
       clips: [...track.clips]
         .sort(
           (a, b) =>
@@ -1136,6 +1152,8 @@ export function exportInterchange(
     ...sidecar,
     sha256: createHash('sha256').update(sidecar.contents).digest('hex'),
   }));
+  const kdenlivePlan =
+    format === 'kdenlive' ? planKdenliveTransitions(project) : undefined;
   const contents =
     format === 'otio'
       ? exportOtio(project)
@@ -1143,6 +1161,7 @@ export function exportInterchange(
           project,
           options.captionFilterPath ?? captionFileName,
           options.mediaRoot,
+          kdenlivePlan,
         );
   return {
     format,
@@ -1151,7 +1170,7 @@ export function exportInterchange(
     contents,
     sha256: createHash('sha256').update(contents).digest('hex'),
     sidecars: finalizedSidecars,
-    fidelity: fidelityFor(project, format),
+    fidelity: fidelityFor(project, format, kdenlivePlan),
   };
 }
 

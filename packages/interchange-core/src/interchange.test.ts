@@ -325,6 +325,30 @@ describe('interchange core', () => {
     expect(exported.contents).toContain('in="10" out="49"');
   });
 
+  it('extends an unknown-duration producer to cover transition handles', () => {
+    const fixture = mixProject('video');
+    const asset = fixture.project.assets[0];
+    if (asset === undefined) throw new Error('fixture asset missing');
+    fixture.project.assets[0] = {
+      ...asset,
+      probe: { ...asset.probe, durationFrames: null },
+    };
+    const [first, second] = fixture.clips;
+    if (first === undefined || second === undefined)
+      throw new Error('fixture clips missing');
+    first.sourceIn = 100;
+    first.sourceOut = 140;
+    second.sourceIn = 110;
+    second.sourceOut = 150;
+    const mix = fixture.transition('37', 0, 1, 30, 20);
+    fixture.project.transitions.push(mix);
+    const exported = exportInterchange(fixture.project, 'kdenlive');
+    expect(exported.fidelity).toEqual([]);
+    expect(exported.contents).toContain(
+      '<producer id="producer0" in="0" out="149">',
+    );
+  });
+
   it('warns for transition services that Kdenlive cannot export natively', () => {
     const fixture = mixProject('video');
     const mix = fixture.transition('36', 0, 1, 30, 20, 'frei0r.cairoblend');
