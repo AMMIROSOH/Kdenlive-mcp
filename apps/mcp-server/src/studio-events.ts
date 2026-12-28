@@ -53,7 +53,6 @@ export interface StudioRevisionRecord {
   readonly projectId: string;
   readonly revision: number;
   readonly operation: string;
-  readonly snapshot: StudioSnapshot;
   readonly diff: StudioDiff;
   readonly at: string;
 }
@@ -382,7 +381,6 @@ export class ProjectEventBus {
       projectId: project.id,
       revision: snapshot.revision,
       operation,
-      snapshot,
       diff,
       at: new Date().toISOString(),
     };

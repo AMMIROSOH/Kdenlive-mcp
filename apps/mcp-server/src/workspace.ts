@@ -1122,12 +1122,14 @@ export class WorkspaceService {
   async studioWait(input: {
     readonly projectId?: string;
     readonly timeoutSeconds?: number;
+    readonly signal?: AbortSignal;
   }): Promise<StudioWaitResult> {
     return await this.mailbox.wait({
       ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
       ...(input.timeoutSeconds === undefined
         ? {}
         : { timeoutMs: input.timeoutSeconds * 1000 }),
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
   }
 

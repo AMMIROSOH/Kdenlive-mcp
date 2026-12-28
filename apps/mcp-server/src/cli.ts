@@ -92,9 +92,10 @@ Usage: kdenlive-mcp [options]
     allowedRoots,
     stateRoot,
   });
-  let studioServer: import('node:http').Server | undefined;
+  let closeStudio: (() => Promise<void>) | undefined;
   if (process.argv.includes('--studio')) {
-    const { startStudioServer, studioUrl } = await import('./studio-server.js');
+    const { startStudioServer, studioUrl, closeStudioServer } =
+      await import('./studio-server.js');
     const tokenPath = resolve(join(stateRoot, 'studio-token'));
     let studioToken: string;
     try {
@@ -103,7 +104,7 @@ Usage: kdenlive-mcp [options]
       studioToken = await createBearerToken(tokenPath);
     }
     const requestedPort = Number(argument('--studio-port') ?? 7600);
-    studioServer = await startStudioServer({
+    const studioServer = await startStudioServer({
       workspace,
       token: studioToken,
       port:
@@ -114,12 +115,15 @@ Usage: kdenlive-mcp [options]
     process.stderr.write(
       `Kdenlive MCP Studio (read-only) listening on ${studioUrl(studioServer, studioToken)}\n`,
     );
+    closeStudio = async () => {
+      await closeStudioServer(studioServer);
+    };
   }
+  let shuttingDown = false;
   const shutdown = async (): Promise<void> => {
-    if (studioServer !== undefined)
-      await new Promise<void>((resolvePromise) =>
-        studioServer.close(() => resolvePromise()),
-      );
+    if (shuttingDown) return;
+    shuttingDown = true;
+    if (closeStudio !== undefined) await closeStudio();
     await workspace.close();
     process.exitCode = 0;
   };
@@ -147,7 +151,17 @@ Usage: kdenlive-mcp [options]
 
   const clientId = argument('--client-id') ?? 'stdio-client';
   const server = createMcpServer({ workspace, clientId });
-  await server.connect(new StdioServerTransport());
+  const transport = new StdioServerTransport();
+  transport.onclose = () => {
+    void shutdown();
+  };
+  process.stdin.once('end', () => {
+    void shutdown();
+  });
+  process.stdin.once('close', () => {
+    void shutdown();
+  });
+  await server.connect(transport);
 }
 
 await main().catch((error: unknown) => {

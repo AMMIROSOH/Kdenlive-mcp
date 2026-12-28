@@ -224,4 +224,51 @@ describe('studio projection', () => {
       'restored a checkpoint',
     );
   });
+
+  it('summarises splits and speed changes instead of calling them trims', () => {
+    const project = sampleProject();
+    const before = buildStudioSnapshot(project);
+    const track = project.tracks[0];
+    const audioTrack = project.tracks[1];
+    const clip = track?.clips[0];
+    if (track === undefined || audioTrack === undefined || clip === undefined)
+      throw new Error('Sample project layout is incomplete');
+    const splitTrack = {
+      ...track,
+      clips: [
+        { ...clip, sourceOut: 60 },
+        makeClip(clip.assetId, 'Intro', 60, 150),
+      ],
+    };
+    const splitProject = advance(project, {
+      tracks: [splitTrack, audioTrack],
+    });
+    const splitDiff = diffStudioSnapshots(
+      before,
+      buildStudioSnapshot(splitProject),
+      'timeline_split_clip',
+    );
+    expect(splitDiff.gesture).toBe('split');
+    expect(splitDiff.summary).toBe('split “Intro”');
+
+    const spedTrack = {
+      ...track,
+      clips: [
+        {
+          ...clip,
+          sourceIn: 150,
+          sourceOut: 300,
+          speed: { numerator: 2, denominator: 1 },
+        },
+      ],
+    };
+    const spedProject = advance(project, { tracks: [spedTrack, audioTrack] });
+    const spedDiff = diffStudioSnapshots(
+      before,
+      buildStudioSnapshot(spedProject),
+      'timeline_set_speed',
+    );
+    expect(spedDiff.gesture).toBe('edit');
+    expect(spedDiff.summary).toBe('changed speed of “Intro”');
+  });
 });

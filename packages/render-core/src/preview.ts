@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { serializeProject, type Project } from '@kdenlive-mcp/project-core';
@@ -85,6 +85,7 @@ export class PreviewPipeline {
   readonly #melt: string;
   readonly #ffmpeg: string;
   readonly #meltCoordinator: MeltExecutionCoordinator;
+  readonly #cacheMaxBytes: number;
 
   constructor(
     root: string,
@@ -93,6 +94,7 @@ export class PreviewPipeline {
       readonly meltPath?: string;
       readonly ffmpegPath?: string;
       readonly meltCoordinator?: MeltExecutionCoordinator;
+      readonly cacheMaxBytes?: number;
     } = {},
   ) {
     this.root = resolve(root);
@@ -101,6 +103,7 @@ export class PreviewPipeline {
     this.#ffmpeg = options.ffmpegPath ?? resolveRuntimeExecutable('ffmpeg');
     this.#meltCoordinator =
       options.meltCoordinator ?? new MeltExecutionCoordinator();
+    this.#cacheMaxBytes = options.cacheMaxBytes ?? 256 * 1024 * 1024;
   }
 
   async renderFrame(
@@ -137,12 +140,13 @@ export class PreviewPipeline {
             this.#melt,
             [
               xmlPath,
+              `in=${String(frame)}`,
               `out=${String(frame)}`,
               '-consumer',
               `avformat:${temporary}`,
               'f=image2',
               'vcodec=png',
-              `vframes=${String(frame + 1)}`,
+              'vframes=1',
               'update=1',
               ...scaling,
               'real_time=-1',
@@ -383,14 +387,47 @@ export class PreviewPipeline {
     await mkdir(directory, { recursive: true });
     const path = join(directory, `${key}${extension}`);
     if (existsSync(path)) return { path, cacheKey: key, cached: true, kind };
-    const temporary = `${path}.${crypto.randomUUID()}.tmp${extension}`;
+    const temporary = `${path}.${randomUUID()}.tmp${extension}`;
     try {
       await render(temporary);
       await rename(temporary, path);
     } finally {
       await rm(temporary, { force: true });
     }
+    await this.#pruneCache(directory, path);
     return { path, cacheKey: key, cached: false, kind };
+  }
+
+  async #pruneCache(directory: string, keep: string): Promise<void> {
+    try {
+      const entries = await readdir(directory);
+      const files: {
+        readonly path: string;
+        readonly size: number;
+        readonly mtimeMs: number;
+      }[] = [];
+      for (const entry of entries) {
+        if (entry.includes('.tmp')) continue;
+        const path = join(directory, entry);
+        try {
+          const info = await stat(path);
+          if (info.isFile())
+            files.push({ path, size: info.size, mtimeMs: info.mtimeMs });
+        } catch {
+          // Skip entries removed by a concurrent request.
+        }
+      }
+      let total = files.reduce((sum, file) => sum + file.size, 0);
+      files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const file of files) {
+        if (total <= this.#cacheMaxBytes) break;
+        if (file.path === keep) continue;
+        await rm(file.path, { force: true });
+        total -= file.size;
+      }
+    } catch {
+      // Cache eviction is best effort; the render already succeeded.
+    }
   }
 
   async #withXml(
@@ -400,7 +437,7 @@ export class PreviewPipeline {
   ): Promise<void> {
     const directory = join(this.root, 'tmp');
     await mkdir(directory, { recursive: true });
-    const path = join(directory, `${key}.mlt`);
+    const path = join(directory, `${key}.${randomUUID()}.mlt`);
     await writeFile(path, xml, 'utf8');
     try {
       await operation(path);

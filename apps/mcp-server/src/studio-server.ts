@@ -532,3 +532,11 @@ export function studioUrl(server: HttpServer, token: string): string {
     throw new Error('Studio address unavailable');
   return `http://127.0.0.1:${String(address.port)}/?token=${encodeURIComponent(token)}`;
 }
+
+export async function closeStudioServer(server: HttpServer): Promise<void> {
+  const closed = new Promise<void>((resolvePromise) =>
+    server.close(() => resolvePromise()),
+  );
+  server.closeAllConnections();
+  await closed;
+}

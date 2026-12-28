@@ -8,7 +8,6 @@ export const STUDIO_JS = `(function () {
     projectId: null,
     projects: [],
     snapshot: null,
-    previous: null,
     diff: null,
     diffByRevision: {},
     activity: [],
@@ -30,7 +29,6 @@ export const STUDIO_JS = `(function () {
     videoUrl: null,
     playing: false,
     playToken: 0,
-    playStale: false,
     playFps: 30,
     playDurationLimit: 0,
     chunks: [],
@@ -43,7 +41,6 @@ export const STUDIO_JS = `(function () {
     laneEls: {},
     laneOrder: [],
     clipEls: {},
-    headEls: {},
     loaded: false,
     toastTimer: null
   };
@@ -245,7 +242,7 @@ export const STUDIO_JS = `(function () {
   }
   function shortTimecode(frames) {
     var full = timecode(frames);
-    return full.slice(0, 5) + '.' + full.slice(9);
+    return full.slice(3, 8) + '.' + full.slice(9);
   }
   function pxPerFrame() { return state.pixelsPerSecond / fpsNumber(); }
   function currentDuration() { return state.snapshot ? state.snapshot.duration : 0; }
@@ -510,7 +507,6 @@ export const STUDIO_JS = `(function () {
     stopVideoElement();
     state.playToken += 1;
     state.playing = false;
-    state.playStale = false;
     state.chunks = [];
     state.chunkIndex = 0;
     state.nextChunkPromise = null;
@@ -727,7 +723,6 @@ export const STUDIO_JS = `(function () {
     state.chunkIndex = 0;
     state.nextChunkPromise = null;
     state.nextChunkFor = null;
-    state.playStale = false;
     state.playFps = fpsNumber();
     state.playDurationLimit = state.snapshot.duration;
     state.rangeStart = chunks[0].start;
@@ -790,7 +785,6 @@ export const STUDIO_JS = `(function () {
   function renderHeads(ordered, hasSubtitles) {
     var heads = $('timeline-heads');
     clear(heads);
-    state.headEls = {};
     var rulerSpacer = el('div', 'head-spacer ruler-spacer');
     heads.appendChild(rulerSpacer);
     if (hasSubtitles) heads.appendChild(el('div', 'head-spacer subtitle-spacer'));
@@ -810,7 +804,6 @@ export const STUDIO_JS = `(function () {
       icons.appendChild(lock);
       head.appendChild(icons);
       heads.appendChild(head);
-      state.headEls[track.id] = head;
     });
   }
 
@@ -855,7 +848,6 @@ export const STUDIO_JS = `(function () {
     if (state.laneOrder.join('|') !== orderKey) {
       clear(tracksBox);
       state.laneEls = {};
-      state.headEls = {};
       state.laneOrder = ordered.map(function (entry) { return entry.track.id; });
     }
     var liveIds = {};
@@ -983,7 +975,6 @@ export const STUDIO_JS = `(function () {
 
   function applyRevision(snapshot, diff, fromEvent) {
     var previous = state.snapshot;
-    state.previous = previous;
     state.snapshot = snapshot;
     if (snapshot && snapshot.projectId) state.projectId = snapshot.projectId;
     state.diff = diff || null;
@@ -1005,9 +996,7 @@ export const STUDIO_JS = `(function () {
     if (snapshot.duration === 0) state.playhead = 0;
     if (state.outPoint !== null && state.outPoint > snapshot.duration) state.outPoint = null;
     if (state.inPoint !== null && state.inPoint > snapshot.duration) state.inPoint = null;
-    if (state.playing) {
-      state.playStale = true;
-    } else if (state.followAgent && diff && diff.region) {
+    if (!state.playing && state.followAgent && diff && diff.region) {
       var target = diff.region.start;
       if (snapshot.duration > 0) target = Math.min(target, snapshot.duration - 1);
       state.playhead = Math.max(0, target);
@@ -1044,11 +1033,8 @@ export const STUDIO_JS = `(function () {
       if (payload.latestDiff) state.diffByRevision[incoming.revision] = payload.latestDiff;
       var isNewRevision = !!(animate && previous && incoming.projectId === previous.projectId && incoming.revision !== previous.revision);
       if (isNewRevision) {
-        state.previous = previous;
         var diff = payload.latestDiff || null;
-        if (state.playing) {
-          state.playStale = true;
-        } else if (state.followAgent && diff && diff.region) {
+        if (!state.playing && state.followAgent && diff && diff.region) {
           var target = diff.region.start;
           if (incoming.duration > 0) target = Math.min(target, incoming.duration - 1);
           state.playhead = Math.max(0, target);
@@ -1191,11 +1177,8 @@ export const STUDIO_JS = `(function () {
     var source = new EventSource(api('/api/events'));
     source.onopen = function () { $('disconnected').hidden = true; };
     source.onerror = function () { $('disconnected').hidden = false; };
-    source.addEventListener('state', function (event) {
-      try {
-        var data = JSON.parse(event.data);
-        if (data && data.state) applyState(data.state, true);
-      } catch (e) {}
+    source.addEventListener('state', function () {
+      fetchState(true);
     });
     source.addEventListener('revision', function (event) {
       try {

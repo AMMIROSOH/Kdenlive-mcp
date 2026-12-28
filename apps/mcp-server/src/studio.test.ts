@@ -7,7 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createMcpServer } from './server.js';
-import { startStudioServer } from './studio-server.js';
+import { closeStudioServer, startStudioServer } from './studio-server.js';
 import { WorkspaceService } from './workspace.js';
 
 interface Envelope<T = Record<string, unknown>> {
@@ -138,7 +138,7 @@ describe('studio server and mailbox', () => {
       await workspace.close();
       await rm(root, { recursive: true, force: true });
     });
-    return { root, workspace, base, client };
+    return { root, workspace, base, client, server };
   }
 
   async function createProject(
@@ -571,6 +571,67 @@ describe('studio server and mailbox', () => {
     );
     expect(mutationAttempt.status).toBe(405);
     expect(workspace.project(projectId).revision).toBe(3);
+    sse.close();
+  });
+
+  it('releases a cancelled studio_wait so the next wait receives the message', async () => {
+    const { base, client, workspace, root } = await fixture();
+    const projectId = await createProject(base, root, client, 'cancel-project');
+    const controller = new AbortController();
+    const pending = client.callTool(
+      { name: 'studio_wait', arguments: { projectId, timeoutSeconds: 5 } },
+      undefined,
+      { signal: controller.signal },
+    );
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 80));
+    controller.abort();
+    await pending.catch(() => undefined);
+    expect(
+      (await postChat(base, 'After the interrupt', projectId)).status,
+    ).toBe(201);
+    const waited = envelope<{
+      messages: { text: string }[];
+      timedOut: boolean;
+    }>(
+      await client.callTool({
+        name: 'studio_wait',
+        arguments: { projectId, timeoutSeconds: 5 },
+      }),
+    );
+    expect(waited.data?.timedOut).toBe(false);
+    expect(waited.data?.messages.map((message) => message.text)).toEqual([
+      'After the interrupt',
+    ]);
+
+    const directController = new AbortController();
+    const direct = workspace.mailbox.wait({
+      projectId,
+      timeoutMs: 5_000,
+      signal: directController.signal,
+    });
+    directController.abort();
+    const directResult = await direct;
+    expect(directResult.messages).toEqual([]);
+    expect(directResult.timedOut).toBe(true);
+    expect((await postChat(base, 'Still queued', projectId)).status).toBe(201);
+    const next = await workspace.mailbox.wait({ projectId, timeoutMs: 5_000 });
+    expect(next.messages.map((message) => message.text)).toEqual([
+      'Still queued',
+    ]);
+  });
+
+  it('closes the studio server while an SSE tab is still connected', async () => {
+    const { base, server } = await fixture();
+    const sse = await SseStream.open(withToken(base, '/api/events'));
+    let timer: NodeJS.Timeout | undefined;
+    const outcome = await Promise.race([
+      closeStudioServer(server).then(() => 'closed'),
+      new Promise<string>((resolvePromise) => {
+        timer = setTimeout(() => resolvePromise('hung'), 2_000);
+      }),
+    ]);
+    if (timer !== undefined) clearTimeout(timer);
+    expect(outcome).toBe('closed');
     sse.close();
   });
 });

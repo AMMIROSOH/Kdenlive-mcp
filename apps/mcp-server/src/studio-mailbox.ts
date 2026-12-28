@@ -128,11 +128,14 @@ export class StudioMailbox {
   async wait(input: {
     readonly projectId?: string;
     readonly timeoutMs?: number;
+    readonly signal?: AbortSignal;
   }): Promise<StudioWaitResult> {
     const timeoutMs = Math.min(
       180_000,
-      Math.max(10, input.timeoutMs ?? 60_000),
+      Math.max(10, input.timeoutMs ?? 50_000),
     );
+    if (input.signal?.aborted)
+      return { messages: [], revision: null, timedOut: true };
     const due = this.#takePending(input.projectId);
     if (due.length > 0)
       return { messages: due, revision: null, timedOut: false };
@@ -147,10 +150,18 @@ export class StudioMailbox {
         settled = true;
         if (timer !== undefined) clearTimeout(timer);
         unsubscribe?.();
+        input.signal?.removeEventListener('abort', onAbort);
         this.#waiters.delete(onMessage);
         resolve(result);
       };
+      const onAbort = (): void => {
+        finish({ messages: [], revision: null, timedOut: true });
+      };
       const onMessage = (): void => {
+        if (input.signal?.aborted) {
+          finish({ messages: [], revision: null, timedOut: true });
+          return;
+        }
         const messages = this.#takePending(input.projectId);
         if (messages.length > 0)
           finish({ messages, revision: null, timedOut: false });
@@ -163,6 +174,7 @@ export class StudioMailbox {
         return;
       }
       this.#waiters.add(onMessage);
+      input.signal?.addEventListener('abort', onAbort, { once: true });
       unsubscribe = this.#bus.subscribe((event) => {
         if (
           event.type === 'revision' &&

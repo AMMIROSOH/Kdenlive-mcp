@@ -1131,16 +1131,17 @@ export function createMcpServer(options: ServerSessionOptions): McpServer {
         'Long-poll the local studio chat mailbox for a user message or a project revision. Returns queued messages; times out safely after at most 180 seconds.',
       inputSchema: {
         projectId: projectId.optional(),
-        timeoutSeconds: z.number().int().min(1).max(180).default(60),
+        timeoutSeconds: z.number().int().min(1).max(180).default(50),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ projectId: id, timeoutSeconds }) =>
+    ({ projectId: id, timeoutSeconds }, extra) =>
       guarded(
         async () =>
           await workspace.studioWait({
             ...(id === undefined ? {} : { projectId: id }),
             timeoutSeconds,
+            signal: extra.signal,
           }),
       ),
   );

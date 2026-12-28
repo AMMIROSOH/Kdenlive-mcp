@@ -42,7 +42,7 @@ revision, changed IDs, warnings, and an undo token.
 | `studio_status`                          | Set a one-line presence status shown in the studio watch view     |
 | `kdenlive://instructions` (studio rules) | Edit → `studio_say` → `studio_wait` loop for watched sessions     |
 
-`studio_wait` defaults to a 60 s long-poll and accepts `timeoutSeconds` from 1 to
+`studio_wait` defaults to a 50 s long-poll and accepts `timeoutSeconds` from 1 to
 180; messages typed while the agent is busy are queued and returned at its next
 wait. The studio server (`--studio`) exposes GET-only project state/diff/SSE and
 bounded preview byte routes plus the single POST `/api/chat` mailbox.

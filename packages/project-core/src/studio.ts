@@ -629,7 +629,13 @@ export function diffStudioSnapshots(
       uniqueClipChanges.length === 1
         ? `“${primary.name}”`
         : `${String(clipCount)} clips`;
-    if (trimmedClipIds.length > 0) {
+    if (operation === 'timeline_split_clip') {
+      gesture = 'split';
+      summary = `split “${primary.name}”`;
+    } else if (operation === 'timeline_set_speed') {
+      gesture = 'edit';
+      summary = `changed speed of “${primary.name}”`;
+    } else if (trimmedClipIds.length > 0) {
       gesture = 'trim';
       const firstTrimmedId = trimmedClipIds[0];
       const clip =
@@ -661,9 +667,6 @@ export function diffStudioSnapshots(
         addedClipIds.length === 1
           ? `added ${name}`
           : `added ${String(addedClipIds.length)} clips`;
-    } else if (operation === 'timeline_split_clip') {
-      gesture = 'split';
-      summary = `split ${name}`;
     } else if (changedClipIds.length > 0) {
       gesture = 'edit';
       summary = `${describeOperation(operation)} on ${name}`;

@@ -22,7 +22,7 @@ existing content-hash preview cache; the sole POST route is the chat mailbox.
 
 Default decisions taken from the plan's open questions:
 
-- The client is assumed Claude Code-compatible. `studio_wait` defaults to a 60 s
+- The client is assumed Claude Code-compatible. `studio_wait` defaults to a 50 s
   long-poll and is capped at 180 s so every MCP client can use it safely.
 - Range previews default to 480p with an optional 720p setting; ranges are capped
   at 1800 frames and stills default to 960 px wide.
@@ -125,7 +125,7 @@ strictly read-only in stage 1; every mutation still goes through MCP tools with 
 
 1. Which client is attached while you watch — Claude Code, Codex, something else? Determines how
    `studio_wait` long-poll is tuned and tested. — Resolved: assume Claude Code-compatible clients
-   and keep every `studio_wait` call within a 180 s cap (60 s default).
+   and keep every `studio_wait` call within a 180 s cap (50 s default).
 2. Is a low-res (~480p) range preview fast enough to be the default, or do you want a 720p option? —
    Resolved: 480p is the default and the monitor offers a 720p option.
 
