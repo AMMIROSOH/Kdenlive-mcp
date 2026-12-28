@@ -13,8 +13,8 @@ python -m ruff check apps/analysis-worker
 pnpm worker:check
 ```
 
-Runtime changes also require `pnpm capabilities`; rendering changes require the
-spike smoke test documented in `docs/milestone-0.md`. MCP/release changes require
+Runtime changes also require `pnpm capabilities`; rendering changes require
+`pnpm render:acceptance`. MCP/release changes require
 `pnpm mcp:acceptance`; packaging changes require `pnpm sbom` and a platform archive
 from `pnpm package:release -- --platform windows` or `linux`.
 
