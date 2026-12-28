@@ -29,6 +29,15 @@ export const STUDIO_JS = `(function () {
     rangeAbort: null,
     videoUrl: null,
     playing: false,
+    playToken: 0,
+    playStale: false,
+    playFps: 30,
+    playDurationLimit: 0,
+    chunks: [],
+    chunkIndex: 0,
+    nextChunkPromise: null,
+    nextChunkFor: null,
+    previewMuted: true,
     rangeStart: 0,
     rangeEnd: 0,
     laneEls: {},
@@ -37,6 +46,16 @@ export const STUDIO_JS = `(function () {
     headEls: {},
     loaded: false,
     toastTimer: null
+  };
+
+  var LAYOUT_KEY = 'kdenlive-studio-layout-v1';
+  var layout = {
+    sideWidth: 430,
+    timelineHeight: 0,
+    activitySize: 50,
+    collapsed: { monitor: false, activity: false, chat: false, timeline: false },
+    zoom: 24,
+    muted: true
   };
 
   var ICONS = {
@@ -52,6 +71,143 @@ export const STUDIO_JS = `(function () {
     return node;
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function loadLayout() {
+    try {
+      var raw = localStorage.getItem(LAYOUT_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      if (typeof saved.sideWidth === 'number' && isFinite(saved.sideWidth)) layout.sideWidth = saved.sideWidth;
+      if (typeof saved.timelineHeight === 'number' && isFinite(saved.timelineHeight)) layout.timelineHeight = saved.timelineHeight;
+      if (typeof saved.activitySize === 'number' && isFinite(saved.activitySize)) layout.activitySize = saved.activitySize;
+      if (saved.collapsed && typeof saved.collapsed === 'object') {
+        ['monitor', 'activity', 'chat', 'timeline'].forEach(function (key) {
+          layout.collapsed[key] = !!saved.collapsed[key];
+        });
+      }
+      if (typeof saved.zoom === 'number' && isFinite(saved.zoom)) layout.zoom = Math.max(2, Math.min(160, saved.zoom));
+      if (typeof saved.muted === 'boolean') layout.muted = saved.muted;
+    } catch (e) {}
+  }
+
+  function saveLayout() {
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch (e) {}
+  }
+
+  function clampSideWidth(px) {
+    var max = Math.min(760, Math.round(window.innerWidth * 0.62));
+    return Math.max(260, Math.min(Math.max(260, max), Math.round(px)));
+  }
+
+  function clampTimelineHeight(px) {
+    var max = Math.max(160, window.innerHeight - 230);
+    return Math.max(140, Math.min(max, Math.round(px)));
+  }
+
+  function applyLayout() {
+    var app = $('app');
+    if (layout.sideWidth > 0) app.style.setProperty('--side-width', clampSideWidth(layout.sideWidth) + 'px');
+    if (layout.timelineHeight > 0) app.style.setProperty('--timeline-height', clampTimelineHeight(layout.timelineHeight) + 'px');
+    else app.style.removeProperty('--timeline-height');
+    layout.activitySize = Math.max(18, Math.min(82, layout.activitySize));
+    app.style.setProperty('--activity-size', layout.activitySize + '%');
+    ['monitor', 'activity', 'chat', 'timeline'].forEach(function (key) {
+      var collapsed = !!layout.collapsed[key];
+      var panel = document.querySelector('.panel[data-panel="' + key + '"]');
+      if (panel) panel.classList.toggle('collapsed', collapsed);
+      var button = document.querySelector('.panel-collapse[data-collapse="' + key + '"]');
+      if (button) {
+        button.setAttribute('aria-expanded', String(!collapsed));
+        var name = panel && panel.getAttribute('data-name') ? panel.getAttribute('data-name') : key;
+        button.title = (collapsed ? 'Expand ' : 'Collapse ') + name;
+      }
+    });
+    var main = document.querySelector('.k-main');
+    if (main) main.classList.toggle('monitor-collapsed', !!layout.collapsed.monitor);
+    var timelineSplitter = document.querySelector('.splitter[data-split="timeline"]');
+    if (timelineSplitter) timelineSplitter.style.display = layout.collapsed.timeline ? 'none' : '';
+    var activitySplitter = document.querySelector('.splitter[data-split="activity"]');
+    if (activitySplitter) activitySplitter.style.display = (layout.collapsed.activity || layout.collapsed.chat) ? 'none' : '';
+  }
+
+  function bindSplitters() {
+    var splitters = document.querySelectorAll('.splitter');
+    for (var i = 0; i < splitters.length; i++) {
+      (function (splitter) {
+        splitter.addEventListener('pointerdown', function (event) {
+          if (event.button !== 0) return;
+          var mode = splitter.getAttribute('data-split');
+          if (mode === 'side' && layout.collapsed.monitor) return;
+          if (mode === 'timeline' && layout.collapsed.timeline) return;
+          if (mode === 'activity' && (layout.collapsed.activity || layout.collapsed.chat)) return;
+          event.preventDefault();
+          var startX = event.clientX;
+          var startY = event.clientY;
+          var app = $('app');
+          var sideColumn = document.querySelector('.side-column');
+          var activityPanel = document.querySelector('.activity-panel');
+          var timelinePanel = document.querySelector('.timeline-panel');
+          var startSide = sideColumn.getBoundingClientRect().width;
+          var startTimeline = timelinePanel.getBoundingClientRect().height;
+          var sideHeight = sideColumn.getBoundingClientRect().height - 6;
+          var startActivity = activityPanel.getBoundingClientRect().height;
+          var move = function (ev) {
+            if (mode === 'side') {
+              layout.sideWidth = clampSideWidth(startSide - (ev.clientX - startX));
+              app.style.setProperty('--side-width', layout.sideWidth + 'px');
+            } else if (mode === 'timeline') {
+              layout.timelineHeight = clampTimelineHeight(startTimeline - (ev.clientY - startY));
+              app.style.setProperty('--timeline-height', layout.timelineHeight + 'px');
+            } else if (mode === 'activity') {
+              var next = startActivity + (ev.clientY - startY);
+              layout.activitySize = Math.max(18, Math.min(82, (next / (sideHeight || 1)) * 100));
+              app.style.setProperty('--activity-size', layout.activitySize + '%');
+            }
+          };
+          var end = function () {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', end);
+            window.removeEventListener('pointercancel', end);
+            splitter.classList.remove('dragging');
+            document.body.classList.remove('resizing');
+            document.body.style.cursor = '';
+            saveLayout();
+          };
+          splitter.classList.add('dragging');
+          document.body.classList.add('resizing');
+          document.body.style.cursor = mode === 'side' ? 'col-resize' : 'row-resize';
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', end);
+          window.addEventListener('pointercancel', end);
+        });
+        splitter.addEventListener('dblclick', function () {
+          var mode = splitter.getAttribute('data-split');
+          if (mode === 'side') layout.sideWidth = 430;
+          else if (mode === 'timeline') layout.timelineHeight = 0;
+          else if (mode === 'activity') layout.activitySize = 50;
+          applyLayout();
+          saveLayout();
+        });
+      })(splitters[i]);
+    }
+    var buttons = document.querySelectorAll('.panel-collapse');
+    for (var j = 0; j < buttons.length; j++) {
+      buttons[j].addEventListener('click', function () {
+        var key = this.getAttribute('data-collapse');
+        if (!key) return;
+        layout.collapsed[key] = !layout.collapsed[key];
+        applyLayout();
+        saveLayout();
+        if (key === 'timeline' && !layout.collapsed.timeline) {
+          window.requestAnimationFrame(function () { renderTimeline(null, null); });
+        }
+      });
+    }
+    window.addEventListener('resize', function () {
+      applyLayout();
+    });
+  }
 
   function api(path, params) {
     var all = {};
@@ -327,116 +483,276 @@ export const STUDIO_JS = `(function () {
       });
   }
 
-  function cancelRangePreview() {
-    if (state.rangeAbort) { state.rangeAbort.abort(); state.rangeAbort = null; }
+  function applyMuteState() {
+    var muted = !!state.previewMuted;
     var video = $('monitor-video');
-    if (state.playing) { try { video.pause(); } catch (e) {} }
-    state.playing = false;
-    video.hidden = true;
+    video.muted = muted;
+    var button = $('btn-mute');
+    if (!button) return;
+    button.textContent = muted ? 'Muted' : 'Sound';
+    button.classList.toggle('active', !muted);
+    button.title = muted ? 'Preview audio: muted (click for sound)' : 'Preview audio: on (click to mute)';
+  }
+
+  function stopVideoElement() {
+    var video = $('monitor-video');
+    try { video.pause(); } catch (e) {}
+    video.onended = null;
+    video.ontimeupdate = null;
+    video.onerror = null;
     video.removeAttribute('src');
     try { video.load(); } catch (e) {}
     if (state.videoUrl) { URL.revokeObjectURL(state.videoUrl); state.videoUrl = null; }
+  }
+
+  function cancelRangePreview() {
+    if (state.rangeAbort) { state.rangeAbort.abort(); state.rangeAbort = null; }
+    stopVideoElement();
+    state.playToken += 1;
+    state.playing = false;
+    state.playStale = false;
+    state.chunks = [];
+    state.chunkIndex = 0;
+    state.nextChunkPromise = null;
+    state.nextChunkFor = null;
+    var video = $('monitor-video');
+    video.hidden = true;
     $('monitor-image').hidden = false;
     $('btn-play').textContent = '\\u25B6';
+    $('btn-play').title = 'Play from playhead';
     updateTransport();
   }
 
   function stopPlayback(refreshStill) {
     cancelRangePreview();
+    if (state.snapshot) {
+      var max = Math.max(0, state.snapshot.duration);
+      state.playhead = Math.max(0, Math.min(max, state.playhead));
+      updatePlayheadDom(false);
+    }
     if (refreshStill) scheduleStill(0);
   }
 
-  function clipAtFrame(frame) {
-    if (!state.snapshot) return null;
-    var found = null;
-    state.snapshot.tracks.forEach(function (track) {
-      track.clips.forEach(function (clip) {
-        if (frame < clip.start || frame >= clip.end) return;
-        if (!found || (found.component !== 'video' && clip.component === 'video')) found = clip;
-      });
-    });
-    return found;
+  function transitionsForPlayback() {
+    if (!state.snapshot || !state.snapshot.transitions) return [];
+    return state.snapshot.transitions.filter(function (tr) {
+      return tr && isFinite(tr.start) && isFinite(tr.duration) && tr.duration > 0;
+    }).slice().sort(function (a, b) { return a.start - b.start; });
   }
 
-  function togglePlay() {
-    if (state.playing) { stopPlayback(true); return; }
-    if (!state.snapshot || !state.snapshot.duration) return;
-    if (state.preview && state.preview.melt === false) { showToast('Range preview unavailable: Melt is not installed'); return; }
+  function planPlayChunks() {
+    if (!state.snapshot || !state.snapshot.duration) return [];
     var fps = fpsNumber();
     var duration = state.snapshot.duration;
-    var start = Math.round(state.playhead);
+    var start = Math.max(0, Math.round(state.playhead));
+    if (start >= duration) start = 0;
     if (state.inPoint !== null && start < state.inPoint) start = state.inPoint;
-    var activeClip = clipAtFrame(start);
-    var clipEnd = activeClip ? Math.min(duration, activeClip.end) : Math.min(duration, start + Math.round(fps * 5));
-    var end = state.outPoint !== null && state.outPoint > start ? state.outPoint : clipEnd;
-    if (end - start > Math.round(fps * 10)) end = start + Math.round(fps * 10);
-    if (end <= start) { start = 0; end = Math.min(duration, Math.max(1, Math.round(fps * 5))); }
-    if (end > duration) end = duration;
-    if (end - start > 1800) end = start + 1800;
-    if (end <= start) return;
-    cancelRangePreview();
-    if (state.stillAbort) { state.stillAbort.abort(); state.stillAbort = null; }
-    state.rangeStart = start;
-    state.rangeEnd = end;
+    var limitEnd = duration;
+    var explicitOut = false;
+    if (state.outPoint !== null && state.outPoint > start) {
+      limitEnd = Math.min(duration, state.outPoint);
+      explicitOut = true;
+    }
+    if (limitEnd <= start) {
+      start = Math.min(Math.max(0, duration - 1), Math.max(0, start));
+      limitEnd = duration;
+      explicitOut = false;
+    }
+    if (limitEnd <= start) return [];
+    var chunkFrames = Math.max(1, Math.round(fps * 4));
+    var maxRange = 1800;
+    var transitions = transitionsForPlayback();
+    var chunks = [];
+    var cursor = start;
+    var guard = 0;
+    while (cursor < limitEnd && guard < 400) {
+      guard += 1;
+      var end = Math.min(limitEnd, cursor + chunkFrames);
+      for (var i = 0; i < transitions.length; i++) {
+        var trStart = transitions[i].start;
+        var trEnd = trStart + transitions[i].duration;
+        if (trStart < end && trEnd > end) {
+          var extended = explicitOut ? Math.min(limitEnd, trEnd) : Math.min(duration, trEnd);
+          if (extended > end) end = Math.min(cursor + maxRange, extended);
+        }
+      }
+      if (limitEnd - end > 0 && limitEnd - end < Math.max(2, Math.round(fps * 0.4))) {
+        end = Math.min(cursor + maxRange, limitEnd);
+      }
+      if (end <= cursor) end = Math.min(limitEnd, cursor + Math.max(1, chunkFrames));
+      chunks.push({ start: cursor, end: end });
+      cursor = end;
+    }
+    return chunks;
+  }
+
+  function fetchChunk(chunk) {
     var controller = new AbortController();
     state.rangeAbort = controller;
-    var rangeTimedOut = false;
-    var rangeGuard = setTimeout(function () { rangeTimedOut = true; controller.abort(); }, 45000);
+    var timedOut = false;
+    var guard = setTimeout(function () { timedOut = true; controller.abort(); }, 45000);
     var quality = $('quality-select').value;
-    var url = api('/api/preview/range', { projectId: state.projectId, start: start, end: end, quality: quality });
-    showPlaceholder('Rendering range preview…');
-    fetch(url, { signal: controller.signal })
+    var url = api('/api/preview/range', { projectId: state.projectId, start: chunk.start, end: chunk.end, quality: quality });
+    return fetch(url, { signal: controller.signal })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         var hit = response.headers.get('x-preview-cache') === 'hit';
         return response.blob().then(function (blob) { return { blob: blob, hit: hit }; });
       })
       .then(function (result) {
-        clearTimeout(rangeGuard);
-        if (controller.signal.aborted) return;
-        state.rangeAbort = null;
-        state.videoUrl = URL.createObjectURL(result.blob);
-        var video = $('monitor-video');
-        video.src = state.videoUrl;
-        video.hidden = false;
-        $('monitor-image').hidden = true;
-        $('monitor-placeholder').hidden = true;
-        $('monitor-badge').hidden = !result.hit;
-        state.playing = true;
-        $('btn-play').textContent = '\\u23F8';
-        try { video.currentTime = 0; } catch (e) {}
-        var playPromise = video.play();
-        if (playPromise && playPromise.catch) playPromise.catch(function () { stopPlayback(true); });
-        video.ontimeupdate = function () {
-          if (!state.playing) return;
-          state.playhead = Math.max(0, Math.min(state.snapshot.duration, state.rangeStart + video.currentTime * fps));
-          updatePlayheadDom(true);
-        };
-        video.onended = function () { stopPlayback(true); };
-      })
-      .catch(function (error) {
-        clearTimeout(rangeGuard);
-        if (rangeTimedOut) {
-          state.rangeAbort = null;
-          state.playing = false;
-          $('btn-play').textContent = '\\u25B6';
-          $('monitor-image').hidden = false;
-          showToast('Range preview timed out — try a shorter range');
-          showPlaceholder('Range preview timed out — try a shorter range or 480p');
+        clearTimeout(guard);
+        if (state.rangeAbort === controller) state.rangeAbort = null;
+        return result;
+      }, function (error) {
+        clearTimeout(guard);
+        if (state.rangeAbort === controller) state.rangeAbort = null;
+        if (timedOut) throw new Error('timeout');
+        throw error;
+      });
+  }
+
+  function prefetchNextChunk() {
+    var nextIndex = state.chunkIndex + 1;
+    if (nextIndex >= state.chunks.length) return null;
+    if (state.nextChunkPromise && state.nextChunkFor === nextIndex) return state.nextChunkPromise;
+    state.nextChunkFor = nextIndex;
+    var promise = fetchChunk(state.chunks[nextIndex]);
+    state.nextChunkPromise = promise;
+    promise.catch(function () {});
+    return promise;
+  }
+
+  function handlePlayError(error) {
+    var status = error && error.message ? error.message : '';
+    var message = status === 'timeout'
+      ? 'Preview segment timed out — try 480p or a shorter range'
+      : status === 'HTTP 503'
+        ? 'Melt is busy rendering a job — try play again shortly'
+        : 'Range preview failed — check that Kdenlive/MLT is installed';
+    stopPlayback(false);
+    showToast(message);
+    showPlaceholder(message);
+  }
+
+  function playChunkResult(result, token) {
+    if (state.playToken !== token || !state.playing) return;
+    var video = $('monitor-video');
+    var chunk = state.chunks[state.chunkIndex];
+    if (!chunk) { stopPlayback(true); return; }
+    if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+    state.videoUrl = URL.createObjectURL(result.blob);
+    state.rangeStart = chunk.start;
+    state.rangeEnd = chunk.end;
+    video.src = state.videoUrl;
+    video.hidden = false;
+    $('monitor-image').hidden = true;
+    $('monitor-placeholder').hidden = true;
+    $('monitor-badge').hidden = !result.hit;
+    $('monitor-badge').textContent = result.hit ? 'cached' : 'rendered';
+    video.muted = !!state.previewMuted;
+    video.ontimeupdate = function () {
+      if (state.playToken !== token) return;
+      var max = state.playDurationLimit || (state.snapshot ? state.snapshot.duration : chunk.end);
+      state.playhead = Math.max(0, Math.min(max, state.rangeStart + video.currentTime * state.playFps));
+      updatePlayheadDom(true);
+    };
+    video.onended = function () {
+      if (state.playToken !== token) return;
+      advancePlayback(token);
+    };
+    video.onerror = function () {
+      if (state.playToken !== token) return;
+      handlePlayError(new Error('video'));
+    };
+    try { video.currentTime = 0; } catch (e) {}
+    var playPromise = video.play();
+    if (playPromise && playPromise.catch) {
+      playPromise.catch(function (error) {
+        if (state.playToken !== token) return;
+        if (error && error.name === 'NotAllowedError' && !video.muted) {
+          state.previewMuted = true;
+          layout.muted = true;
+          saveLayout();
+          applyMuteState();
+          var retry = video.play();
+          if (retry && retry.catch) retry.catch(function () { if (state.playToken === token) stopPlayback(true); });
           return;
         }
-        if (error && error.name === 'AbortError') return;
-        state.rangeAbort = null;
-        state.playing = false;
-        $('btn-play').textContent = '\\u25B6';
-        $('monitor-image').hidden = false;
-        showToast('Range preview failed — check that Kdenlive/MLT is installed');
-        showPlaceholder('Preview unavailable (install Kdenlive/MLT or set MELT_PATH)');
+        stopPlayback(true);
       });
+    }
+    prefetchNextChunk();
+    updateTransport();
+  }
+
+  function advancePlayback(token) {
+    if (state.playToken !== token || !state.playing) return;
+    var nextIndex = state.chunkIndex + 1;
+    if (nextIndex >= state.chunks.length) {
+      var last = state.chunks[state.chunks.length - 1];
+      if (last) state.playhead = Math.max(0, Math.min(state.playDurationLimit || last.end, last.end));
+      stopPlayback(true);
+      return;
+    }
+    var pending = state.nextChunkPromise;
+    if (!pending) pending = prefetchNextChunk();
+    if (!pending) { stopPlayback(true); return; }
+    var prepTimer = setTimeout(function () {
+      if (state.playToken === token && state.playing) showPlaceholder('Preparing next segment…');
+    }, 180);
+    pending.then(function (result) {
+      clearTimeout(prepTimer);
+      if (state.playToken !== token || !state.playing) return;
+      state.chunkIndex = nextIndex;
+      state.nextChunkPromise = null;
+      state.nextChunkFor = null;
+      playChunkResult(result, token);
+    }).catch(function (error) {
+      clearTimeout(prepTimer);
+      if (state.playToken !== token) return;
+      if (error && error.name === 'AbortError') return;
+      handlePlayError(error);
+    });
+  }
+
+  function togglePlay() {
+    if (state.playing) { stopPlayback(true); return; }
+    if (!state.snapshot || !state.snapshot.duration) return;
+    if (state.preview && state.preview.melt === false) { showToast('Range preview unavailable: Melt is not installed'); return; }
+    var chunks = planPlayChunks();
+    if (!chunks.length) return;
+    cancelRangePreview();
+    if (state.stillAbort) { state.stillAbort.abort(); state.stillAbort = null; }
+    state.chunks = chunks;
+    state.chunkIndex = 0;
+    state.nextChunkPromise = null;
+    state.nextChunkFor = null;
+    state.playStale = false;
+    state.playFps = fpsNumber();
+    state.playDurationLimit = state.snapshot.duration;
+    state.rangeStart = chunks[0].start;
+    state.rangeEnd = chunks[chunks.length - 1].end;
+    state.playing = true;
+    state.playToken += 1;
+    var token = state.playToken;
+    $('btn-play').textContent = '\\u23F8';
+    $('btn-play').title = 'Pause preview';
+    applyMuteState();
+    $('monitor-image').hidden = true;
+    showPlaceholder('Preparing preview…');
+    fetchChunk(chunks[0]).then(function (result) {
+      if (state.playToken !== token || !state.playing) return;
+      playChunkResult(result, token);
+    }).catch(function (error) {
+      if (state.playToken !== token) return;
+      if (error && error.name === 'AbortError') return;
+      handlePlayError(error);
+    });
   }
 
   function setPlayhead(frame, userInitiated) {
     if (!state.snapshot) return;
+    if (userInitiated && state.playing) stopPlayback(false);
     var max = Math.max(0, state.snapshot.duration);
     var clamped = Math.max(0, Math.min(max, Math.round(frame)));
     state.playhead = clamped;
@@ -689,17 +1005,20 @@ export const STUDIO_JS = `(function () {
     if (snapshot.duration === 0) state.playhead = 0;
     if (state.outPoint !== null && state.outPoint > snapshot.duration) state.outPoint = null;
     if (state.inPoint !== null && state.inPoint > snapshot.duration) state.inPoint = null;
-    if (state.followAgent && diff && diff.region) {
+    if (state.playing) {
+      state.playStale = true;
+    } else if (state.followAgent && diff && diff.region) {
       var target = diff.region.start;
       if (snapshot.duration > 0) target = Math.min(target, snapshot.duration - 1);
       state.playhead = Math.max(0, target);
     }
-    cancelRangePreview();
     renderAllPanels();
     renderProjectSelect();
     renderTimeline(diff, previous);
-    if (state.followAgent) updatePlayheadDom(true);
-    scheduleStill(110);
+    if (!state.playing) {
+      if (state.followAgent) updatePlayheadDom(true);
+      scheduleStill(110);
+    }
     if (diff && fromEvent) {
       var label = diff.summary || diff.operation || 'updated';
       showToast(label + ' · rev ' + revision);
@@ -727,33 +1046,37 @@ export const STUDIO_JS = `(function () {
       if (isNewRevision) {
         state.previous = previous;
         var diff = payload.latestDiff || null;
-        if (state.followAgent && diff && diff.region) {
+        if (state.playing) {
+          state.playStale = true;
+        } else if (state.followAgent && diff && diff.region) {
           var target = diff.region.start;
           if (incoming.duration > 0) target = Math.min(target, incoming.duration - 1);
           state.playhead = Math.max(0, target);
         }
-        cancelRangePreview();
         renderAllPanels();
         renderProjectSelect();
         renderTimeline(diff, previous);
-        if (state.followAgent) updatePlayheadDom(true);
-        scheduleStill(110);
+        if (!state.playing) {
+          if (state.followAgent) updatePlayheadDom(true);
+          scheduleStill(110);
+        }
         if (diff) showToast((diff.summary || diff.operation) + ' · rev ' + incoming.revision);
       } else {
         if (!previous || previous.projectId !== incoming.projectId) {
           state.playhead = 0;
           state.inPoint = null;
           state.outPoint = null;
-          cancelRangePreview();
-        } else if (state.playhead > Math.max(0, incoming.duration)) {
+          if (state.playing) cancelRangePreview();
+        } else if (!state.playing && state.playhead > Math.max(0, incoming.duration)) {
           state.playhead = Math.max(0, incoming.duration);
         }
         renderAllPanels();
         renderProjectSelect();
         renderTimeline(null, previous);
-        scheduleStill(0);
+        if (!state.playing) scheduleStill(0);
       }
     } else {
+      if (state.playing) cancelRangePreview();
       state.snapshot = null;
       state.diff = null;
       renderAllPanels();
@@ -773,6 +1096,7 @@ export const STUDIO_JS = `(function () {
   }
 
   function selectProject(id) {
+    if (state.playing) stopPlayback(false);
     state.projectId = id;
     state.playhead = 0;
     state.inPoint = null;
@@ -964,6 +1288,8 @@ export const STUDIO_JS = `(function () {
     var oldPpm = pxPerFrame();
     var centerFrame = (viewport.scrollLeft + viewport.clientWidth / 2) / oldPpm;
     state.pixelsPerSecond = next;
+    layout.zoom = next;
+    saveLayout();
     $('zoom-slider').value = String(Math.round(next));
     renderTimeline(null, null);
     viewport.scrollLeft = Math.max(0, centerFrame * pxPerFrame() - viewport.clientWidth / 2);
@@ -1000,6 +1326,7 @@ export const STUDIO_JS = `(function () {
       state.followAgent = !state.followAgent;
       updateFollowButton();
       if (state.followAgent && state.diff && state.diff.region) {
+        if (state.playing) stopPlayback(false);
         var target = state.diff.region.start;
         if (state.snapshot && state.snapshot.duration > 0) target = Math.min(target, state.snapshot.duration - 1);
         state.playhead = Math.max(0, target);
@@ -1010,11 +1337,24 @@ export const STUDIO_JS = `(function () {
     $('zoom-slider').addEventListener('input', function (event) { setZoom(Number(event.target.value)); });
     $('btn-zoom-in').addEventListener('click', function () { setZoom(state.pixelsPerSecond * 1.25); });
     $('btn-zoom-out').addEventListener('click', function () { setZoom(state.pixelsPerSecond / 1.25); });
-    $('quality-select').addEventListener('change', function () { cancelRangePreview(); scheduleStill(0); });
+    $('quality-select').addEventListener('change', function () { stopPlayback(true); });
+    $('btn-mute').addEventListener('click', function () {
+      state.previewMuted = !state.previewMuted;
+      layout.muted = state.previewMuted;
+      saveLayout();
+      applyMuteState();
+    });
     bindScrubbing();
   }
 
+  loadLayout();
+  state.pixelsPerSecond = layout.zoom;
+  state.previewMuted = layout.muted !== false;
+  $('zoom-slider').value = String(Math.round(state.pixelsPerSecond));
+  applyLayout();
+  applyMuteState();
   bindControls();
+  bindSplitters();
   connectEvents();
   fetchState(false);
 })();`;

@@ -1145,6 +1145,7 @@ export class WorkspaceService {
     readonly projectId: string;
     readonly frame: number;
     readonly width?: number;
+    readonly signal?: AbortSignal;
   }): Promise<{
     readonly bytes: Buffer;
     readonly artifact: PreviewArtifact;
@@ -1170,7 +1171,11 @@ export class WorkspaceService {
       project,
       input.frame,
       { projectRoot: handle.root },
-      { width: targetWidth, height: targetHeight },
+      {
+        width: targetWidth,
+        height: targetHeight,
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+      },
     );
     const bytes = await this.#readPreviewArtifact(
       artifact.path,
@@ -1184,6 +1189,7 @@ export class WorkspaceService {
     readonly start: number;
     readonly end: number;
     readonly quality?: '480p' | '720p';
+    readonly signal?: AbortSignal;
   }): Promise<{
     readonly bytes: Buffer;
     readonly artifact: PreviewArtifact;
@@ -1217,6 +1223,7 @@ export class WorkspaceService {
       project,
       { start: input.start, end: input.end, width, height },
       { projectRoot: handle.root },
+      input.signal === undefined ? {} : { signal: input.signal },
     );
     const bytes = await this.#readPreviewArtifact(
       artifact.path,

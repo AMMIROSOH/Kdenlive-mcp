@@ -53,63 +53,76 @@ export const STUDIO_HTML = `<!doctype html>
   </header>
 
   <div class="k-main">
-    <section class="panel monitor-panel">
+    <section class="panel monitor-panel" data-panel="monitor" data-name="Project Monitor">
       <div class="panel-titlebar">
         <span class="panel-title">Project Monitor</span>
         <span class="panel-meta" id="monitor-meta"></span>
+        <button class="panel-collapse" data-collapse="monitor" title="Collapse Project Monitor" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <div class="monitor-stage">
-        <div class="monitor-frame" id="monitor-frame">
-          <img id="monitor-image" alt="Frame at playhead" draggable="false">
-          <video id="monitor-video" playsinline hidden></video>
-          <div class="monitor-placeholder" id="monitor-placeholder">Loading preview…</div>
-          <div class="monitor-badge" id="monitor-badge" hidden>cached</div>
+      <div class="panel-content">
+        <div class="monitor-stage">
+          <div class="monitor-frame" id="monitor-frame">
+            <img id="monitor-image" alt="Frame at playhead" draggable="false">
+            <video id="monitor-video" playsinline preload="auto" hidden></video>
+            <div class="monitor-placeholder" id="monitor-placeholder">Loading preview…</div>
+            <div class="monitor-badge" id="monitor-badge" hidden>cached</div>
+          </div>
         </div>
-      </div>
-      <div class="transport">
-        <div class="transport-left">
-          <button id="btn-play" class="transport-btn" title="Play range preview">&#9654;</button>
-          <button id="btn-step-back" class="transport-btn" title="Step one frame back">&#9664;</button>
-          <button id="btn-step-forward" class="transport-btn" title="Step one frame forward">&#9654;</button>
-          <button id="btn-set-in" class="transport-btn small" title="Set in point">[</button>
-          <button id="btn-set-out" class="transport-btn small" title="Set out point">]</button>
-        </div>
-        <div class="timecode" id="timecode">00:00:00:00</div>
-        <div class="transport-right">
-          <span class="range-label" id="range-label">in – · out –</span>
-          <label class="quality-label">preview
-            <select id="quality-select">
-              <option value="480p">480p</option>
-              <option value="720p">720p</option>
-            </select>
-          </label>
+        <div class="transport">
+          <div class="transport-left">
+            <button id="btn-play" class="transport-btn" title="Play from playhead">&#9654;</button>
+            <button id="btn-step-back" class="transport-btn" title="Step one frame back">&#9664;</button>
+            <button id="btn-step-forward" class="transport-btn" title="Step one frame forward">&#9654;</button>
+            <button id="btn-set-in" class="transport-btn small" title="Set in point">[</button>
+            <button id="btn-set-out" class="transport-btn small" title="Set out point">]</button>
+            <button id="btn-mute" class="transport-btn small" title="Preview audio: muted">Muted</button>
+          </div>
+          <div class="timecode" id="timecode">00:00:00:00</div>
+          <div class="transport-right">
+            <span class="range-label" id="range-label">in – · out –</span>
+            <label class="quality-label">preview
+              <select id="quality-select">
+                <option value="480p">480p</option>
+                <option value="720p">720p</option>
+              </select>
+            </label>
+          </div>
         </div>
       </div>
     </section>
+    <div class="splitter splitter-v" data-split="side" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
 
     <aside class="side-column">
-      <section class="panel activity-panel">
+      <section class="panel activity-panel" data-panel="activity" data-name="Agent Activity">
         <div class="panel-titlebar">
           <span class="panel-title">Agent Activity</span>
           <span class="panel-meta" id="activity-count"></span>
+          <button class="panel-collapse" data-collapse="activity" title="Collapse Agent Activity" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <div class="activity-feed" id="activity-feed"></div>
+        <div class="panel-content">
+          <div class="activity-feed" id="activity-feed"></div>
+        </div>
       </section>
-      <section class="panel chat-panel">
+      <div class="splitter splitter-h" data-split="activity" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click to reset"></div>
+      <section class="panel chat-panel" data-panel="chat" data-name="Studio Chat">
         <div class="panel-titlebar">
           <span class="panel-title">Studio Chat</span>
           <span class="panel-meta">talk to the agent</span>
+          <button class="panel-collapse" data-collapse="chat" title="Collapse Studio Chat" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <div class="chat-messages" id="chat-messages"></div>
-        <form class="chat-form" id="chat-form">
-          <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message the agent while it edits…"></textarea>
-          <button type="submit" class="send-btn">Send</button>
-        </form>
+        <div class="panel-content">
+          <div class="chat-messages" id="chat-messages"></div>
+          <form class="chat-form" id="chat-form">
+            <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Message the agent while it edits…"></textarea>
+            <button type="submit" class="send-btn">Send</button>
+          </form>
+        </div>
       </section>
     </aside>
   </div>
+  <div class="splitter splitter-h timeline-splitter" data-split="timeline" role="separator" aria-orientation="horizontal" title="Drag to resize timeline · double-click to reset"></div>
 
-  <section class="panel timeline-panel">
+  <section class="panel timeline-panel" data-panel="timeline" data-name="Timeline">
     <div class="panel-titlebar timeline-titlebar">
       <span class="panel-title">Timeline</span>
       <span class="panel-meta" id="timeline-status"></span>
@@ -121,20 +134,23 @@ export const STUDIO_HTML = `<!doctype html>
           <button id="btn-zoom-in" class="tiny-btn" title="Zoom in">+</button>
         </span>
       </div>
+      <button class="panel-collapse" data-collapse="timeline" title="Collapse Timeline" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
-    <div class="timeline-body">
-      <div class="timeline-heads" id="timeline-heads"></div>
-      <div class="timeline-viewport" id="timeline-viewport">
-        <div class="timeline-canvas" id="timeline-canvas">
-          <div class="ruler" id="ruler"></div>
-          <div class="subtitle-row" id="subtitle-row"></div>
-          <div class="tracks" id="tracks"></div>
-          <div class="markers-layer" id="markers-layer"></div>
-          <div class="playhead" id="playhead"><div class="playhead-handle"></div></div>
+    <div class="panel-content">
+      <div class="timeline-body">
+        <div class="timeline-heads" id="timeline-heads"></div>
+        <div class="timeline-viewport" id="timeline-viewport">
+          <div class="timeline-canvas" id="timeline-canvas">
+            <div class="ruler" id="ruler"></div>
+            <div class="subtitle-row" id="subtitle-row"></div>
+            <div class="tracks" id="tracks"></div>
+            <div class="markers-layer" id="markers-layer"></div>
+            <div class="playhead" id="playhead"><div class="playhead-handle"></div></div>
+          </div>
         </div>
       </div>
+      <div class="jobs-bar" id="jobs-bar"></div>
     </div>
-    <div class="jobs-bar" id="jobs-bar"></div>
   </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

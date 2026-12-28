@@ -107,11 +107,19 @@ export class PreviewPipeline {
     project: Project,
     frame: number,
     compilerOptions: CompilerOptions,
-    options: { readonly width?: number; readonly height?: number } = {},
+    options: {
+      readonly width?: number;
+      readonly height?: number;
+      readonly signal?: AbortSignal;
+    } = {},
   ): Promise<PreviewArtifact> {
     if (!Number.isSafeInteger(frame) || frame < 0)
       throw new RangeError('Preview frame must be nonnegative');
-    const key = this.#key(project, 'frame', { frame, ...options });
+    const key = this.#key(project, 'frame', {
+      frame,
+      ...(options.width === undefined ? {} : { width: options.width }),
+      ...(options.height === undefined ? {} : { height: options.height }),
+    });
     const scaling =
       options.width !== undefined && options.height !== undefined
         ? [`s=${String(options.width)}x${String(options.height)}`]
@@ -125,19 +133,23 @@ export class PreviewPipeline {
         if (frame >= compiled.durationFrames)
           throw new RangeError('Preview frame is outside the project');
         await this.#withXml(compiled.xml, key, async (xmlPath) => {
-          await this.#run(this.#melt, [
-            xmlPath,
-            `out=${String(frame)}`,
-            '-consumer',
-            `avformat:${temporary}`,
-            'f=image2',
-            'vcodec=png',
-            `vframes=${String(frame + 1)}`,
-            'update=1',
-            ...scaling,
-            'real_time=-1',
-            'terminate_on_pause=1',
-          ]);
+          await this.#run(
+            this.#melt,
+            [
+              xmlPath,
+              `out=${String(frame)}`,
+              '-consumer',
+              `avformat:${temporary}`,
+              'f=image2',
+              'vcodec=png',
+              `vframes=${String(frame + 1)}`,
+              'update=1',
+              ...scaling,
+              'real_time=-1',
+              'terminate_on_pause=1',
+            ],
+            options.signal,
+          );
         });
       },
     );
@@ -152,6 +164,7 @@ export class PreviewPipeline {
       readonly height?: number;
     },
     compilerOptions: CompilerOptions,
+    execution: { readonly signal?: AbortSignal } = {},
   ): Promise<PreviewArtifact> {
     if (range.start < 0 || range.end <= range.start)
       throw new RangeError('Preview range is invalid');
@@ -161,7 +174,14 @@ export class PreviewPipeline {
     const height =
       range.height ??
       Math.round((width * project.settings.height) / project.settings.width);
-    const key = this.#key(project, 'range', { ...range, width, height });
+    const frameRate =
+      project.settings.fps.numerator / project.settings.fps.denominator;
+    const key = this.#key(project, 'range', {
+      ...range,
+      width,
+      height,
+      frameRate: project.settings.fps,
+    });
     return await this.#cachedArtifact(
       'range',
       key,
@@ -171,22 +191,28 @@ export class PreviewPipeline {
         if (range.end > compiled.durationFrames)
           throw new RangeError('Preview range exceeds the project');
         await this.#withXml(compiled.xml, key, async (xmlPath) => {
-          await this.#run(this.#melt, [
-            xmlPath,
-            `in=${String(range.start)}`,
-            `out=${String(range.end - 1)}`,
-            '-consumer',
-            `avformat:${temporary}`,
-            'f=mp4',
-            'vcodec=libx264',
-            'acodec=aac',
-            `s=${String(width)}x${String(height)}`,
-            'pix_fmt=yuv420p',
-            'crf=28',
-            'threads=1',
-            'real_time=-1',
-            'terminate_on_pause=1',
-          ]);
+          await this.#run(
+            this.#melt,
+            [
+              xmlPath,
+              `in=${String(range.start)}`,
+              `out=${String(range.end - 1)}`,
+              '-consumer',
+              `avformat:${temporary}`,
+              'f=mp4',
+              'vcodec=libx264',
+              'preset=veryfast',
+              'acodec=aac',
+              `s=${String(width)}x${String(height)}`,
+              `r=${String(frameRate)}`,
+              'pix_fmt=yuv420p',
+              'crf=28',
+              'threads=1',
+              'real_time=-1',
+              'terminate_on_pause=1',
+            ],
+            execution.signal,
+          );
         });
       },
     );
@@ -383,11 +409,16 @@ export class PreviewPipeline {
     }
   }
 
-  async #run(executable: string, args: readonly string[]): Promise<void> {
+  async #run(
+    executable: string,
+    args: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<void> {
     const startedAt = Date.now();
     const options = {
       timeoutMs: 600_000,
       maxOutputBytes: 16 * 1024 * 1024,
+      ...(signal === undefined ? {} : { signal }),
     };
     const isMelt = executable === this.#melt;
     const result = isMelt

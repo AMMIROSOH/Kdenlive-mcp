@@ -416,12 +416,19 @@ export async function startStudioServer(
         );
         return;
       }
+      const abort = new AbortController();
+      const abortIfClosed = (): void => {
+        if (!res.writableEnded) abort.abort();
+      };
+      res.on('close', abortIfClosed);
       try {
         const preview = await workspace.studioPreviewStill({
           projectId,
           frame,
           width,
+          signal: abort.signal,
         });
+        if (res.destroyed || res.writableEnded) return;
         res.writeHead(200, {
           ...SECURITY_HEADERS,
           'content-type': 'image/png',
@@ -432,6 +439,7 @@ export async function startStudioServer(
         });
         res.end(preview.bytes);
       } catch (error) {
+        if (res.destroyed || res.writableEnded || abort.signal.aborted) return;
         sendError(
           res,
           error instanceof RangeError
@@ -444,6 +452,8 @@ export async function startStudioServer(
             ? 'A render job is using Melt; try again shortly'
             : 'Preview could not be rendered',
         );
+      } finally {
+        res.off('close', abortIfClosed);
       }
       return;
     }
@@ -467,13 +477,20 @@ export async function startStudioServer(
         );
         return;
       }
+      const abort = new AbortController();
+      const abortIfClosed = (): void => {
+        if (!res.writableEnded) abort.abort();
+      };
+      res.on('close', abortIfClosed);
       try {
         const preview = await workspace.studioPreviewRange({
           projectId,
           start,
           end,
           quality,
+          signal: abort.signal,
         });
+        if (res.destroyed || res.writableEnded) return;
         res.writeHead(200, {
           ...SECURITY_HEADERS,
           'content-type': 'video/mp4',
@@ -484,6 +501,7 @@ export async function startStudioServer(
         });
         res.end(preview.bytes);
       } catch (error) {
+        if (res.destroyed || res.writableEnded || abort.signal.aborted) return;
         sendError(
           res,
           error instanceof RangeError
@@ -496,6 +514,8 @@ export async function startStudioServer(
             ? 'A render job is using Melt; try again shortly'
             : 'Preview could not be rendered',
         );
+      } finally {
+        res.off('close', abortIfClosed);
       }
       return;
     }
