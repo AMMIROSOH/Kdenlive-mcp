@@ -7,6 +7,11 @@
 | macOS             | Unsupported        | —    | —                        | —                            |
 | ARM               | Not release-tested | —    | —                        | —                            |
 
+Linux runtime archives are built on Ubuntu 24.04 and require glibc 2.38 or
+newer (Ubuntu 24.04+; not Ubuntu 22.04/glibc 2.35 or Debian 12/glibc 2.36).
+`kdenlive-mcp runtime install` runs `melt -version` before swapping the runtime
+folder and fails if the runtime cannot start on the host.
+
 Kdenlive 26.12.0 (MLT 7.43.0) is the current interchange target. It still uses
 document format 1.1, the same format as 26.04.x, so projects exported for either
 release open in both. Local Windows acceptance evidence was collected on
@@ -68,21 +73,22 @@ for bundled runtimes the sanitized environment is rebuilt from the runtime's own
 
 Measured sizes on 2026-12-29:
 
-| Platform | Raw `runtime/` | Archive     | Notes             |
-| -------- | -------------- | ----------- | ----------------- |
-| Windows  | ~139.75 MiB    | ~140.08 MiB | 385 files, zip    |
-| Linux    | ~268.86 MiB    | ~110.06 MiB | 536 files, tar.gz |
+| Platform | Raw `runtime/` | Archive     | Notes                                          |
+| -------- | -------------- | ----------- | ---------------------------------------------- |
+| Windows  | ~269.36 MiB    | ~109.83 MiB | 371 files + license texts, genuine DEFLATE ZIP |
+| Linux    | ~272.24 MiB    | ~110.72 MiB | 745 files incl. 206 license texts, tar.gz      |
 
-The Windows archive is not smaller than the raw tree because the DLL payload is
-already close to incompressible; the value is the reduction from the ~665 MiB
-Kdenlive installation (the original `bin/` alone is ~600 MiB).
+Windows uses a genuine DEFLATE ZIP (the earlier `.zip` was an uncompressed tar);
+the Windows archive compresses the large FFmpeg/Qt DLL payload to ~110 MiB from
+the ~665 MiB Kdenlive installation (whose `bin/` alone is ~600 MiB).
 
 ### Provenance and licensing
 
 Each runtime archive carries `runtime/PROVENANCE.json` (every bundled file mapped
 to component, version, license, and source), `runtime/LICENSES.md`, `licenses/`
 texts (Ubuntu copyright files on Linux, FFmpeg license on Windows),
-`runtime/MANIFEST.json`, per-archive `sbom.cdx.json`/`sbom.spdx.json`, and
+`runtime/MANIFEST.json`, per-archive `sbom.cdx.json`/`sbom.spdx.json` (generated
+from the actual files at bundle time), and
 `runtime/THIRD_PARTY_NOTICES.md` with exact versions, configure flags, and
 source links. Packaging fails hard if FFmpeg reports `--enable-nonfree`. Windows
 uses the pinned FFmpeg-Builds GPL shared build in `config/windows-ffmpeg.json`

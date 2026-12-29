@@ -61,7 +61,7 @@ and the root SBOM carry the component inventory.
 - Users can run the MCP server from a release archive with no Kdenlive install.
 - Release jobs grow in size and time; runtime assets are separate from the app
   archive.
-- Runtime archives are large (Windows about 274 MiB raw / 112 MiB ZIP, Linux
+- Runtime archives are large (Windows about 269 MiB raw / 110 MiB ZIP, Linux
   about 272 MiB raw / 111 MiB tar.gz); the Windows ZIP uses real DEFLATE
   compression.
 - Host-install discovery and overrides remain intact for users who prefer their

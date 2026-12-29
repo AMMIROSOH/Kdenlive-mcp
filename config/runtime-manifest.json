@@ -51,7 +51,7 @@
     "windows": {
       "source": "Kdenlive 26.12.0 package (MLT 7.43.0 and Qt 6) + pinned FFmpeg-Builds GPL shared build",
       "mlt": "7.43.0",
-      "ffmpeg": "n9.1-68-g08fe207199",
+      "ffmpeg": "n9.1-7-gb19b76de55",
       "ffmpegArchive": "config/windows-ffmpeg.json",
       "qt": "Qt 6 (dynamic)",
       "modules": ["core", "avformat", "qt6", "xml", "plus"]
@@ -95,8 +95,8 @@
       "runtime/THIRD_PARTY_NOTICES.md"
     ],
     "licenseInventory": [
-      "config/linux-runtime-packages.json",
-      "config/runtime-library-licenses.json"
+      "config/runtime-library-licenses.json",
+      "config/windows-ffmpeg.json"
     ]
   }
 }

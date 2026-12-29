@@ -19,6 +19,7 @@ export interface RuntimeInstallOptions {
   readonly arch?: string;
   readonly fetchImpl?: typeof fetch;
   readonly cosignCommand?: string;
+  readonly skipExecutableCheck?: boolean;
 }
 
 export function runtimeDownloadBase(version: string = APP_VERSION): string {
@@ -181,6 +182,27 @@ export async function installRuntime(
     );
     if (!existsSync(executable)) {
       throw new Error(`Runtime archive ${asset} did not contain ${executable}`);
+    }
+    if (options.skipExecutableCheck !== true) {
+      const smoke = spawnSync(executable, ['-version'], {
+        cwd: extracted,
+        shell: false,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          LD_LIBRARY_PATH: join(runtimeDirectory, 'lib'),
+          MLT_REPOSITORY: join(runtimeDirectory, 'lib', 'mlt'),
+          MLT_DATA: join(runtimeDirectory, 'share', 'mlt'),
+          MLT_PROFILES_PATH: join(runtimeDirectory, 'share', 'mlt', 'profiles'),
+          MLT_PRESETS_PATH: join(runtimeDirectory, 'share', 'mlt', 'presets'),
+        },
+      });
+      if (smoke.status !== 0) {
+        throw new Error(
+          `Bundled runtime cannot run on this system (Linux requires glibc 2.38 or newer): ${smoke.stderr || smoke.stdout}`,
+        );
+      }
     }
     await mkdir(destination, { recursive: true });
     await rm(pending, { recursive: true, force: true });

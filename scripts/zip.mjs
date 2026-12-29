@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve, sep } from 'node:path';
 
 const CRC_TABLE = (() => {
   const table = new Int32Array(256);
@@ -170,27 +170,4 @@ export async function extractZip(buffer, targetDirectory) {
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, data);
   }
-}
-
-export async function zipDirectory(directory, prefix) {
-  const files = [];
-  async function visit(current) {
-    const entries = await readdir(current, { withFileTypes: true });
-    for (const entry of entries.sort((left, right) =>
-      left.name.localeCompare(right.name),
-    )) {
-      const path = join(current, entry.name);
-      if (entry.isDirectory()) await visit(path);
-      else if (entry.isFile()) {
-        const relativePath = relative(directory, path).replaceAll('\\', '/');
-        files.push({
-          path: `${prefix}/${relativePath}`,
-          data: await readFile(path),
-          mode: 0o644,
-        });
-      }
-    }
-  }
-  await visit(directory);
-  return createZip(files);
 }

@@ -140,6 +140,7 @@ function runtimeEnvironment(runtimePath) {
           LANG: 'C.UTF-8',
           LD_LIBRARY_PATH: join(runtimePath, 'lib'),
           QT_QPA_PLATFORM: 'offscreen',
+          DISPLAY: ':0',
           FONTCONFIG_FILE: join(runtimePath, 'etc', 'fonts', 'fonts.conf'),
           XDG_DATA_HOME: join(runtimePath, 'share'),
           XDG_CACHE_HOME: '/tmp',
@@ -921,15 +922,39 @@ async function writeComponents(components, versionInfo) {
     )}\n`,
     'utf8',
   );
-  const spdxPackages = cdxComponents.map((component, index) => ({
-    SPDXID: `SPDXRef-Package-${String(index + 1)}`,
-    name: component.name,
-    versionInfo: component.version,
-    downloadLocation: component.properties?.[0]?.value ?? 'NOASSERTION',
-    filesAnalyzed: false,
-    licenseConcluded: component.licenses[0].license.name,
-    licenseDeclared: component.licenses[0].license.name,
-  }));
+  const spdxLicense = (license) => {
+    if (
+      /^(?:NOASSERTION|NONE|[A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*(?: (?:AND|OR) [A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*)*(?: WITH [A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*)?)$/u.test(
+        license,
+      ) &&
+      !/^See /iu.test(license)
+    ) {
+      return license;
+    }
+    return 'NOASSERTION';
+  };
+  const spdxPackages = cdxComponents.map((component, index) => {
+    const license = spdxLicense(component.licenses[0].license.name);
+    return {
+      SPDXID: `SPDXRef-Package-${String(index + 1)}`,
+      name: component.name,
+      versionInfo: component.version,
+      downloadLocation: component.properties?.[0]?.value ?? 'NOASSERTION',
+      filesAnalyzed: false,
+      licenseConcluded: license,
+      licenseDeclared: license,
+      externalRefs: [
+        {
+          referenceCategory: 'PACKAGE-MANAGER',
+          referenceType: 'purl',
+          referenceLocator: component.purl,
+        },
+      ],
+    };
+  });
+  const namespaceHash = createHash('sha256')
+    .update(`${packageJson.version}-${platform}-${timestamp}`)
+    .digest('hex');
   await writeFile(
     join(runtimeDir, 'sbom.spdx.json'),
     `${JSON.stringify(
@@ -938,9 +963,17 @@ async function writeComponents(components, versionInfo) {
         dataLicense: 'CC0-1.0',
         SPDXID: 'SPDXRef-DOCUMENT',
         name: `kdenlive-mcp-runtime-${packageJson.version}-${platform}-x64`,
-        created: timestamp,
-        creators: ['Tool: scripts/bundle-runtime.mjs'],
+        documentNamespace: `https://github.com/AMMIROSOH/Kdenlive-mcp/sbom/runtime/${namespaceHash}`,
+        creationInfo: {
+          created: timestamp,
+          creators: ['Tool: scripts/bundle-runtime.mjs'],
+        },
         packages: spdxPackages,
+        relationships: spdxPackages.map((item) => ({
+          spdxElementId: 'SPDXRef-DOCUMENT',
+          relationshipType: 'DESCRIBES',
+          relatedSpdxElement: item.SPDXID,
+        })),
       },
       null,
       2,

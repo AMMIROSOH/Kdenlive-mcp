@@ -213,6 +213,23 @@ try {
   );
   const renderReport = JSON.parse(readFileSync(renderReportPath, 'utf8'));
   const mcpReport = JSON.parse(readFileSync(mcpReportPath, 'utf8'));
+  const renderLogPath = renderReport.job?.logPath;
+  if (typeof renderLogPath === 'string') {
+    const renderLog = readFileSync(renderLogPath, 'utf8');
+    if (/failed to load|requires a X11 environment/iu.test(renderLog)) {
+      throw new Error(
+        `Render log reported a runtime load failure: ${renderLog.slice(-1000)}`,
+      );
+    }
+  }
+  if (
+    typeof mcpReport.previewBytes !== 'number' ||
+    mcpReport.previewBytes < 1000
+  ) {
+    throw new Error(
+      `MCP preview looks invalid (${String(mcpReport.previewBytes)} bytes)`,
+    );
+  }
   process.stdout.write(
     `${JSON.stringify(
       {

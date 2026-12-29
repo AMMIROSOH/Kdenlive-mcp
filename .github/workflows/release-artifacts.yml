@@ -29,7 +29,7 @@ jobs:
         include:
           - os: windows-latest
             platform: windows
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: linux
     runs-on: ${{ matrix.os }}
     env:
@@ -57,6 +57,7 @@ jobs:
             choco install ffmpeg --no-progress -y
           }
       - name: Fetch pinned redistributable FFmpeg
+        if: matrix.platform == 'windows'
         run: node scripts/fetch-windows-ffmpeg.mjs --output artifacts/vendor/ffmpeg-win64
       - run: pnpm install --frozen-lockfile
       - run: pnpm check

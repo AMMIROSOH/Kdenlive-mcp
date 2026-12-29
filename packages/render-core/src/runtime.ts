@@ -82,6 +82,15 @@ export interface CommandOptions {
   readonly onOutput?: (text: string, stream: 'stdout' | 'stderr') => void;
 }
 
+function isMeltExecutable(executable: string): boolean {
+  const name = executable
+    .replaceAll(String.fromCharCode(92), '/')
+    .split('/')
+    .at(-1)
+    ?.toLowerCase();
+  return name === 'melt' || name === 'melt.exe';
+}
+
 export const SANITIZED_MELT_ENVIRONMENT_VARIABLES = [
   'MLT_DATA',
   'MLT_PRESETS_PATH',
@@ -101,6 +110,7 @@ export interface CommandExecutor {
 
 const ALLOWED_ENVIRONMENT = new Set([
   'APPDATA',
+  'DISPLAY',
   'FONTCONFIG_FILE',
   'HOME',
   'LANG',
@@ -159,6 +169,12 @@ export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
       .join(delimiter);
   }
   const bundledRoot = bundledRuntimeRootForExecutable(executable);
+  if (process.platform !== 'win32' && isMeltExecutable(executable)) {
+    if (environment.DISPLAY === undefined) {
+      environment.DISPLAY = ':0';
+      environment.QT_QPA_PLATFORM = environment.QT_QPA_PLATFORM ?? 'offscreen';
+    }
+  }
   if (bundledRoot !== null) {
     const bin = join(bundledRoot, 'bin');
     const lib = join(bundledRoot, 'lib');
@@ -171,13 +187,9 @@ export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
       environment.MLT_PRESETS_PATH = join(mltData, 'presets');
       environment.QT_PLUGIN_PATH =
         process.platform === 'win32' ? bin : join(bundledRoot, 'plugins');
-      if (
-        process.platform !== 'win32' &&
-        environment.QT_QPA_PLATFORM === undefined
-      ) {
-        environment.QT_QPA_PLATFORM = 'offscreen';
-      }
       if (process.platform !== 'win32') {
+        environment.QT_QPA_PLATFORM = 'offscreen';
+        environment.DISPLAY = environment.DISPLAY ?? ':0';
         const fontConfig = join(bundledRoot, 'etc', 'fonts', 'fonts.conf');
         if (existsSync(fontConfig)) {
           environment.FONTCONFIG_FILE = fontConfig;

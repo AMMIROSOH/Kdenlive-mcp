@@ -117,6 +117,7 @@ describe('runtime install', () => {
         version: '1.3.0',
         platform: 'windows',
         arch: 'x64',
+        skipExecutableCheck: true,
       }),
     ).resolves.toBe(0);
     expect(
@@ -133,6 +134,7 @@ describe('runtime install', () => {
         version: '1.3.0',
         platform: 'windows',
         arch: 'x64',
+        skipExecutableCheck: true,
       }),
     ).resolves.toBe(0);
     expect(
@@ -152,6 +154,7 @@ describe('runtime install', () => {
       version: '1.3.0',
       platform: 'windows',
       arch: 'x64',
+      skipExecutableCheck: true,
     });
     server.update(releaseFiles(runtimeZip('tampered'), '0'.repeat(64)));
     await expect(
@@ -160,6 +163,7 @@ describe('runtime install', () => {
         version: '1.3.0',
         platform: 'windows',
         arch: 'x64',
+        skipExecutableCheck: true,
       }),
     ).rejects.toThrow('checksum mismatch');
     expect(

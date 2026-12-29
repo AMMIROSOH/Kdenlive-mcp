@@ -74,8 +74,9 @@ beside `app/`. Alternatively, from the application directory:
 ```
 
 The command downloads the runtime asset from the matching `kdenlive-mcp-v<version>`
-release, verifies its published SHA-256, and atomically installs it into
-`runtime/`. Pass `--dest <dir>` to target another folder and `--verify-sigstore`
+release, verifies its published SHA-256, checks that the bundled `melt` can
+start on this host (Linux requires glibc 2.38 or newer), and atomically installs
+it into `runtime/`. Pass `--dest <dir>` to target another folder and `--verify-sigstore`
 to also verify the Sigstore bundle with `cosign`.
 
 ## Runtime discovery

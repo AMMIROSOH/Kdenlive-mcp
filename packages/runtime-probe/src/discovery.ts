@@ -123,6 +123,7 @@ export function bundledRuntimeEnvironment(
   if (process.platform !== 'win32') {
     environment.LD_LIBRARY_PATH = lib;
     environment.QT_QPA_PLATFORM = 'offscreen';
+    environment.DISPLAY = ':0';
     const fontConfig = join(root, 'etc', 'fonts', 'fonts.conf');
     if (existsSync(fontConfig)) {
       environment.FONTCONFIG_FILE = fontConfig;
