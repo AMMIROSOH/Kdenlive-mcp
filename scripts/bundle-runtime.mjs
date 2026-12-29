@@ -922,16 +922,28 @@ async function writeComponents(components, versionInfo) {
     )}\n`,
     'utf8',
   );
+  const spdxToken = /^[A-Za-z0-9][A-Za-z0-9.+-]*$/u;
   const spdxLicense = (license) => {
-    if (
-      /^(?:NOASSERTION|NONE|[A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*(?: (?:AND|OR) [A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*)*(?: WITH [A-Za-z0-9.+-]+(?:-[0-9A-Za-z.+-]+)*)?)$/u.test(
-        license,
-      ) &&
-      !/^See /iu.test(license)
-    ) {
-      return license;
+    if (license === 'NOASSERTION' || license === 'NONE') return license;
+    if (license.startsWith('See ')) return 'NOASSERTION';
+    const tokens = license.split(' ');
+    if (tokens.length === 0 || !spdxToken.test(tokens[0] ?? '')) {
+      return 'NOASSERTION';
     }
-    return 'NOASSERTION';
+    let index = 1;
+    while (index < tokens.length) {
+      const token = tokens[index];
+      if (token === 'WITH') {
+        return index + 2 === tokens.length &&
+          spdxToken.test(tokens[index + 1] ?? '')
+          ? license
+          : 'NOASSERTION';
+      }
+      if (token !== 'AND' && token !== 'OR') return 'NOASSERTION';
+      if (!spdxToken.test(tokens[index + 1] ?? '')) return 'NOASSERTION';
+      index += 2;
+    }
+    return license;
   };
   const spdxPackages = cdxComponents.map((component, index) => {
     const license = spdxLicense(component.licenses[0].license.name);
