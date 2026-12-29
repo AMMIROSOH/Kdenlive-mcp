@@ -335,6 +335,47 @@ function initVideos() {
 }
 initVideos();
 
+/* ---------------- Screenshot lightbox ---------------- */
+function initLightbox() {
+  const dialog = document.getElementById(
+    'lightbox',
+  ) as HTMLDialogElement | null;
+  const img = document.getElementById(
+    'lightbox-img',
+  ) as HTMLImageElement | null;
+  const caption = document.getElementById('lightbox-caption');
+  if (!dialog || !img) return;
+  const close = () => {
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  };
+  const open = (src: string, text?: string, alt?: string) => {
+    img.src = src;
+    img.alt = alt ?? text ?? 'Studio capture';
+    if (caption && text) caption.textContent = text;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  };
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-lightbox]')
+    .forEach((button) => {
+      button.addEventListener('click', () =>
+        open(
+          button.dataset.lightbox ?? '',
+          button.dataset.caption,
+          button.querySelector('img')?.alt,
+        ),
+      );
+    });
+  document
+    .querySelector('[data-lightbox-close]')
+    ?.addEventListener('click', close);
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) close();
+  });
+}
+initLightbox();
+
 /* ---------------- Before / after slider ---------------- */
 function initCompare() {
   const compare = document.getElementById('compare');

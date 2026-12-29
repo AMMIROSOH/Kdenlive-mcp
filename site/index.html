@@ -345,8 +345,8 @@
                 <img
                   src="./media/studio-banner.webp"
                   alt="Kdenlive MCP Studio showing a live agent edit: project monitor, timeline, activity feed, and chat"
-                  width="1600"
-                  height="1000"
+                  width="2000"
+                  height="1333"
                   fetchpriority="high"
                 />
               </div>
@@ -750,16 +750,96 @@
           </div>
 
           <div class="feature-grid">
-            <article class="feature-card reveal">
-              <div class="thumb thumb-shot thumb-timeline">
-                <img
-                  src="./media/crops/feat-timeline.webp"
-                  alt=""
-                  width="920"
-                  height="225"
-                  loading="lazy"
-                />
-                <span class="shot-head" aria-hidden="true"></span>
+            <article class="feature-card span-7 reveal">
+              <div class="thumb thumb-tl2" aria-hidden="true">
+                <div class="tl2-head">
+                  <span>Timeline</span
+                  ><span class="mono">5 tracks · 14 clips · 00:00:43:15</span>
+                </div>
+                <div class="tl2-ruler">
+                  <span>00:00</span><span>00:10</span><span>00:20</span
+                  ><span>00:30</span><span>00:40</span><span>00:50</span>
+                </div>
+                <div class="tl2-body">
+                  <div class="tl2-track">
+                    <span class="tl2-label v2">V3</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip title" style="--s: 18%; --w: 11%"
+                        >Thunderheads</span
+                      >
+                      <span class="tl2-clip title" style="--s: 22%; --w: 13%"
+                        >Variation inset</span
+                      >
+                      <span class="tl2-clip image" style="--s: 44%; --w: 11%"
+                        >Sahara inset</span
+                      >
+                      <span class="tl2-clip title" style="--s: 82%; --w: 14%"
+                        >End card</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label v1">V2</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip title" style="--s: 10%; --w: 8%"
+                        >Cold open</span
+                      >
+                      <span class="tl2-clip title" style="--s: 70%; --w: 8%"
+                        >Night side</span
+                      >
+                      <span class="tl2-clip title" style="--s: 84%; --w: 12%"
+                        >End card</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label v1">V1</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip video" style="--s: 0%; --w: 15%"
+                        >Aurora opener</span
+                      >
+                      <span class="tl2-clip video" style="--s: 15%; --w: 15%"
+                        >Earth limb</span
+                      >
+                      <span class="tl2-clip video" style="--s: 30%; --w: 15%"
+                        >Station pass</span
+                      >
+                      <span class="tl2-clip video" style="--s: 45%; --w: 14%"
+                        >Pacific clouds</span
+                      >
+                      <span class="tl2-clip video" style="--s: 59%; --w: 12%"
+                        >Desert pass</span
+                      >
+                      <span class="tl2-clip video" style="--s: 71%; --w: 12%"
+                        >Earth horizon</span
+                      >
+                      <span class="tl2-clip image" style="--s: 83%; --w: 17%"
+                        >Sahara from orbit</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label a1">A1</span>
+                    <div class="tl2-lane">
+                      <span
+                        class="tl2-clip audio wave"
+                        style="--s: 0%; --w: 84%"
+                        >Aria · J.S. Bach</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label a2">A2</span>
+                    <div class="tl2-lane">
+                      <span
+                        class="tl2-clip audio wave"
+                        style="--s: 0%; --w: 84%"
+                        >Variation 7 · underlay</span
+                      >
+                    </div>
+                  </div>
+                  <span class="tl2-playhead"></span>
+                </div>
               </div>
               <h3>Timeline</h3>
               <p>
@@ -769,48 +849,46 @@
               <span class="feat-tag">SSE stream</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-shot thumb-monitor">
-                <img
-                  src="./media/crops/feat-monitor.webp"
-                  alt=""
-                  width="720"
-                  height="405"
-                  loading="lazy"
-                />
-                <span class="shot-scan" aria-hidden="true"></span>
-                <span class="shot-play" aria-hidden="true"
-                  ><svg class="icon"><use href="#i-play" /></svg
-                ></span>
-              </div>
-              <h3>Monitor</h3>
-              <p>
-                Cached stills at the playhead, plus 480p and 720p range playback
-                with audio.
-              </p>
-              <span class="feat-tag">480p / 720p</span>
-            </article>
-
-            <article class="feature-card reveal">
-              <div class="thumb thumb-curves" aria-hidden="true">
-                <svg viewBox="0 0 200 100" preserveAspectRatio="none">
-                  <path
-                    class="grid"
-                    d="M0 25H200M0 50H200M0 75H200M50 0V100M100 0V100M150 0V100"
-                  />
-                  <path
-                    class="curve c1"
-                    d="M0 90 C 40 88, 55 20, 100 28 S 160 80, 200 14"
-                  />
-                  <path
-                    class="curve c2"
-                    d="M0 20 C 50 24, 60 84, 100 78 S 160 40, 200 86"
-                  />
-                  <circle class="kf k1" cx="100" cy="28" r="4" />
-                  <circle class="kf k2" cx="200" cy="14" r="4" />
-                </svg>
-                <span class="curve-tag c1">opacity</span>
-                <span class="curve-tag c2">transform</span>
+            <article class="feature-card span-5 reveal">
+              <div class="thumb thumb-insp2" aria-hidden="true">
+                <div class="insp2-head">
+                  <span>Clip Inspector · Earth limb</span
+                  ><span class="insp-pill">keyframes</span>
+                </div>
+                <div class="insp2-body">
+                  <div class="insp2-stack">
+                    <div class="insp2-effect">
+                      <span>Opacity</span><em>0 → 100%</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                    <div class="insp2-effect">
+                      <span>Transform</span><em>106%</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                    <div class="insp2-effect">
+                      <span>Volume</span><em>0.0 dB</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                  </div>
+                  <div class="insp2-graph">
+                    <svg viewBox="0 0 200 100" preserveAspectRatio="none">
+                      <path
+                        class="grid"
+                        d="M0 25H200M0 50H200M0 75H200M50 0V100M100 0V100M150 0V100"
+                      />
+                      <path
+                        class="curve c1"
+                        d="M0 88 C 44 86, 58 18, 102 26 S 160 78, 200 12"
+                      />
+                      <path
+                        class="curve c2"
+                        d="M0 22 C 50 26, 62 82, 102 78 S 160 42, 200 84"
+                      />
+                      <circle class="kf k1" cx="102" cy="26" r="4" />
+                      <circle class="kf k2" cx="200" cy="12" r="4" />
+                    </svg>
+                  </div>
+                </div>
               </div>
               <h3>Inspector &amp; curves</h3>
               <p>
@@ -820,46 +898,63 @@
               <span class="feat-tag">keyframes</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-history">
-                <img
-                  src="./media/crops/feat-history.webp"
-                  alt=""
-                  width="800"
-                  height="68"
-                  loading="lazy"
-                />
-                <div class="hist-revs" aria-hidden="true">
-                  <span>rev 30</span><span>rev 31</span
-                  ><span class="is-now">rev 32</span>
+            <article class="feature-card span-5 reveal">
+              <div class="thumb thumb-mon2" aria-hidden="true">
+                <div class="mon2-head">
+                  <span>Project Monitor</span
+                  ><span class="mono">1280×720 · 30 fps</span>
                 </div>
-                <div class="hist-dial" aria-hidden="true"><i></i></div>
+                <div class="mon2-screen">
+                  <img
+                    src="./media/crops/monitor-final.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <span class="mon2-badge">cached</span>
+                  <span class="mon2-scan"></span>
+                  <span class="mon2-caption">Above the Horizon · rev 32</span>
+                </div>
+                <div class="mon2-bar">
+                  <span class="mon2-btn"
+                    ><svg class="icon"><use href="#i-play" /></svg
+                  ></span>
+                  <span class="mon2-track"><i></i></span>
+                  <span class="mono">00:00:03:15</span>
+                </div>
               </div>
-              <h3>Time machine</h3>
+              <h3>Monitor</h3>
               <p>
-                Revision history with checkpoint restore, so you can rewind an
-                agent's edit and replay it.
+                Cached stills at the playhead, plus 480p and 720p range playback
+                with audio.
               </p>
-              <span class="feat-tag">checkpoints</span>
+              <span class="feat-tag">480p / 720p</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-ghost">
-                <img
-                  class="ghost-a"
-                  src="./media/crops/compare-kdenlive.webp"
-                  alt=""
-                  loading="lazy"
-                />
-                <img
-                  class="ghost-b"
-                  src="./media/crops/compare-studio.webp"
-                  alt=""
-                  loading="lazy"
-                />
-                <span class="ghost-split"></span>
-                <span class="ghost-tag l">A</span
-                ><span class="ghost-tag r">B</span>
+            <article class="feature-card span-7 reveal">
+              <div class="thumb thumb-ghost2" aria-hidden="true">
+                <div class="ghost2-frame">
+                  <img
+                    class="g2-under"
+                    src="./media/crops/frame-aurora.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <img
+                    class="g2-over"
+                    src="./media/crops/monitor-final.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <span class="g2-line"></span>
+                  <span class="g2-tag l">before · no titles</span>
+                  <span class="g2-tag r">after · rev 32</span>
+                </div>
               </div>
               <h3>Ghost compare</h3>
               <p>
@@ -869,18 +964,98 @@
               <span class="feat-tag">diff overlay</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-shot thumb-bin">
-                <img
-                  src="./media/crops/feat-bin.webp"
-                  alt=""
-                  width="400"
-                  height="597"
-                  loading="lazy"
-                />
-                <span class="bin-float" aria-hidden="true"
-                  ><i class="used">USED</i></span
-                >
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-tm2" aria-hidden="true">
+                <div class="tm2-head">
+                  <span>History</span><span class="mono">rev 32 · live</span>
+                </div>
+                <div class="tm2-list">
+                  <div class="tm2-row is-current">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 32 · picture-lock</strong
+                      ><small>checkpoint saved</small>
+                    </div>
+                    <em>00:43:15</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 31 · text overlays</strong
+                      ><small>added 2 text overlays</small>
+                    </div>
+                    <em>00:41:10</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 30 · captions</strong
+                      ><small>added 1 caption</small>
+                    </div>
+                    <em>00:37:22</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 29 · marker</strong
+                      ><small>marker at 00:01:06</small>
+                    </div>
+                    <em>00:33:04</em>
+                  </div>
+                </div>
+              </div>
+              <h3>Time machine</h3>
+              <p>
+                Revision history with checkpoint restore, so you can rewind an
+                agent's edit and replay it.
+              </p>
+              <span class="feat-tag">checkpoints</span>
+            </article>
+
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-bin2" aria-hidden="true">
+                <div class="bin2-grid">
+                  <figure>
+                    <img
+                      src="./media/crops/frame-aurora.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>00-aurora-opener.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-limb.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>01-earth-limb.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-nile.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>02-station-orbit.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-sahara.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>03-sahara-still.png</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                </div>
               </div>
               <h3>Project bin</h3>
               <p>
@@ -890,22 +1065,63 @@
               <span class="feat-tag">assets</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-wave" aria-hidden="true">
-                <div class="wave-rule">
-                  <span>00:00</span><span>00:10</span><span>00:20</span>
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-chat2" aria-hidden="true">
+                <div class="chat2-head">
+                  <span>Studio Chat</span
+                  ><span class="mono">talk to the agent</span>
                 </div>
-                <div class="wave">
-                  <i style="--i: 0"></i><i style="--i: 1"></i
-                  ><i style="--i: 2"></i><i style="--i: 3"></i
-                  ><i style="--i: 4"></i><i style="--i: 5"></i
-                  ><i style="--i: 6"></i><i style="--i: 7"></i
-                  ><i style="--i: 8"></i><i style="--i: 9"></i
-                  ><i style="--i: 10"></i><i style="--i: 11"></i
-                  ><i style="--i: 12"></i><i style="--i: 13"></i
-                  ><i style="--i: 14"></i><i style="--i: 15"></i
-                  ><i style="--i: 16"></i><i style="--i: 17"></i>
+                <div class="chat2-body">
+                  <div class="cmsg agent">
+                    Added the horizon B-roll and put a dissolve on the
+                    opener.<small>agent · 23:11</small>
+                  </div>
+                  <div class="cmsg user">
+                    Tighten the opening and flag the beat.<small
+                      >you · 23:12</small
+                    >
+                  </div>
+                  <div class="cmsg agent">
+                    Applied your note — added a marker at 1.2 seconds.<small
+                      >agent · 23:12</small
+                    >
+                  </div>
                 </div>
+                <div class="chat2-input">
+                  <span>Message the agent while it edits…</span><b>Send</b>
+                </div>
+              </div>
+              <h3>Studio chat</h3>
+              <p>
+                Point at a clip or frame, send a note, and the agent picks it up
+                on its next studio wait.
+              </p>
+              <span class="feat-tag">studio_wait</span>
+            </article>
+
+            <article class="feature-card span-6 reveal">
+              <div class="thumb thumb-wave2" aria-hidden="true">
+                <div class="wave2-head">
+                  <span>A1 · Music — Aria · J.S. Bach</span
+                  ><span class="mono">ruler 00:00:43:15</span>
+                </div>
+                <div class="wave2-lane">
+                  <svg viewBox="0 0 600 64" preserveAspectRatio="none">
+                    <path
+                      class="wf wf-a"
+                      d="M0,32 L6,29.9 L12,23.0 L18,14.4 L24,12.1 L30,14.9 L36,28.8 L42,28.3 L48,30.7 L54,31.0 L60,22.7 L66,28.5 L72,23.1 L78,26.1 L84,29.5 L90,39.7 L96,47.4 L102,47.1 L108,45.9 L114,45.4 L120,36.4 L126,37.7 L132,30.9 L138,22.8 L144,26.0 L150,25.0 L156,26.2 L162,35.9 L168,25.2 L174,19.9 L180,21.7 L186,9.5 L192,14.2 L198,17.9 L204,21.3 L210,30.7 L216,33.8 L222,40.7 L228,44.7 L234,43.1 L240,45.9 L246,36.4 L252,36.5 L258,35.0 L264,34.6 L270,42.2 L276,41.1 L282,49.0 L288,43.7 L294,36.5 L300,21.8 L306,22.9 L312,17.4 L318,11.8 L324,15.4 L330,18.9 L336,29.6 L342,32.1 L348,33.9 L354,26.9 L360,23.8 L366,27.3 L372,33.1 L378,30.3 L384,40.6 L390,45.7 L396,55.3 L402,56.6 L408,53.9 L414,45.0 L420,42.3 L426,29.4 L432,24.8 L438,21.6 L444,21.5 L450,31.0 L456,33.7 L462,25.1 L468,28.4 L474,27.0 L480,23.0 L486,10.9 L492,10.9 L498,25.6 L504,23.7 L510,35.0 L516,41.7 L522,46.8 L528,47.7 L534,50.3 L540,44.5 L546,33.5 L552,33.4 L558,29.6 L564,39.0 L570,42.3 L576,42.6 L582,39.6 L588,38.6 L594,25.1 L600,17.9"
+                    />
+                  </svg>
+                </div>
+                <div class="wave2-lane alt">
+                  <svg viewBox="0 0 600 64" preserveAspectRatio="none">
+                    <path
+                      class="wf wf-b"
+                      d="M0,32 L6,29.3 L12,24.6 L18,23.4 L24,16.5 L30,23.1 L36,30.9 L42,28.9 L48,28.0 L54,29.3 L60,27.5 L66,30.1 L72,28.3 L78,31.0 L84,32.3 L90,42.0 L96,42.7 L102,49.7 L108,45.1 L114,46.4 L120,38.0 L126,38.6 L132,33.5 L138,29.9 L144,26.6 L150,31.3 L156,28.9 L162,31.4 L168,27.8 L174,24.8 L180,24.0 L186,16.1 L192,17.6 L198,17.2 L204,27.3 L210,29.3 L216,33.3 L222,36.1 L228,38.2 L234,38.6 L240,36.2 L246,35.6 L252,39.2 L258,38.2 L264,36.9 L270,37.2 L276,43.1 L282,40.0 L288,37.5 L294,29.8 L300,26.8 L306,17.7 L312,19.9 L318,15.2 L324,15.9 L330,28.2 L336,24.4 L342,34.1 L348,33.1 L354,30.8 L360,32.0 L366,25.4 L372,33.8 L378,34.9 L384,34.2 L390,42.4 L396,41.3 L402,46.1 L408,49.5 L414,38.2 L420,37.9 L426,29.7 L432,29.9 L438,20.9 L444,25.4 L450,30.5 L456,29.2 L462,26.8 L468,29.9 L474,26.0 L480,23.9 L486,18.4 L492,16.3 L498,26.4 L504,27.0 L510,36.6 L516,36.7 L522,48.3 L528,48.7 L534,39.1 L540,38.5 L546,31.5 L552,37.8 L558,37.6 L564,32.4 L570,40.4 L576,33.6 L582,38.5 L588,35.8 L594,25.3 L600,23.5"
+                    />
+                  </svg>
+                </div>
+                <span class="wave2-playhead"></span>
               </div>
               <h3>Waveforms</h3>
               <p>
@@ -915,22 +1131,35 @@
               <span class="feat-tag">audio</span>
             </article>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-render" aria-hidden="true">
-                <div class="rq-row">
-                  <span class="rq-name">preview-480p.mp4</span
-                  ><span class="rq-bar"><i></i></span
-                  ><span class="rq-ok"></span>
+            <article class="feature-card span-6 reveal">
+              <div class="thumb thumb-rq2" aria-hidden="true">
+                <div class="rq2-head">
+                  <span>Render Queue</span
+                  ><span class="mono">durable jobs</span>
                 </div>
-                <div class="rq-row">
-                  <span class="rq-name">preview-720p.mp4</span
-                  ><span class="rq-bar"><i></i></span
-                  ><span class="rq-ok"></span>
+                <div class="rq2-row">
+                  <span class="rq2-name">preview-480p.mp4</span>
+                  <span class="rq2-bar"><i style="--v: 100%"></i></span>
+                  <span class="rq2-pct">100%</span>
+                  <span class="rq2-state done">done</span>
                 </div>
-                <div class="rq-row">
-                  <span class="rq-name">export-final.mp4</span
-                  ><span class="rq-bar"><i></i></span
-                  ><span class="rq-ok"></span>
+                <div class="rq2-row">
+                  <span class="rq2-name">preview-720p.mp4</span>
+                  <span class="rq2-bar"
+                    ><i class="running" style="--v: 78%"></i
+                  ></span>
+                  <span class="rq2-pct">78%</span>
+                  <span class="rq2-state run">render</span>
+                </div>
+                <div class="rq2-row">
+                  <span class="rq2-name">export-final.mp4</span>
+                  <span class="rq2-bar"><i style="--v: 0%"></i></span>
+                  <span class="rq2-pct">queued</span>
+                  <span class="rq2-state">wait</span>
+                </div>
+                <div class="rq2-checks">
+                  <span>duration ✓</span><span>streams ✓</span
+                  ><span>A/V sync ✓</span><span>loudness ✓</span>
                 </div>
               </div>
               <h3>Render queue</h3>
@@ -940,27 +1169,108 @@
               </p>
               <span class="feat-tag">verified output</span>
             </article>
+          </div>
 
-            <article class="feature-card reveal">
-              <div class="thumb thumb-shot thumb-chat">
-                <img
-                  src="./media/crops/feat-feed.webp"
-                  alt=""
-                  width="480"
-                  height="436"
-                  loading="lazy"
-                />
-                <span class="chat-float" aria-hidden="true"
-                  ><i></i>Message the agent while it edits…</span
-                >
+          <div class="gallery reveal" aria-labelledby="gallery-title">
+            <div class="gallery-head">
+              <div>
+                <p class="kicker">Frames from the session</p>
+                <h3 id="gallery-title">The studio, uncropped.</h3>
               </div>
-              <h3>Studio chat</h3>
-              <p>
-                Point at a clip or frame, send a note, and the agent picks it up
-                on its next studio wait.
-              </p>
-              <span class="feat-tag">studio_wait</span>
-            </article>
+              <span class="gallery-note">Real captures · click to enlarge</span>
+            </div>
+            <div class="gallery-grid">
+              <figure class="gallery-item gallery-main">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  data-lightbox="./media/crops/gallery-studio.webp"
+                  data-caption="Above the Horizon at picture-lock — rev 32 in the read-only studio"
+                >
+                  <img
+                    src="./media/crops/gallery-studio.webp"
+                    alt="Kdenlive MCP Studio at picture-lock, showing the Project Bin, Project Monitor, Clip Inspector, Activity feed, Studio Chat and 5-track timeline"
+                    width="1400"
+                    height="933"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Picture-lock, rev 32</strong
+                  ><span
+                    >Bin, monitor, inspector, activity feed, chat and the full
+                    five-track timeline.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  data-lightbox="./media/crops/gallery-chat.webp"
+                  data-caption="Studio Chat — the agent replies to a note and flags the beat"
+                >
+                  <img
+                    src="./media/crops/gallery-chat.webp"
+                    alt="Studio screenshot showing a live chat exchange and the updated timeline"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Live chat during an edit</strong
+                  ><span
+                    >A note reaches the agent on its next studio wait.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  data-lightbox="./media/crops/gallery-playback.webp"
+                  data-caption="Range playback in the monitor at 480p with cached frames"
+                >
+                  <img
+                    src="./media/crops/gallery-playback.webp"
+                    alt="Studio screenshot showing monitor range playback and cached frames"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Range playback</strong
+                  ><span
+                    >480p and 720p previews with audio and cached stills.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  data-lightbox="./media/crops/gallery-layout.webp"
+                  data-caption="The studio layout showing the bin, monitor, and clip inspector read-only"
+                >
+                  <img
+                    src="./media/crops/gallery-layout.webp"
+                    alt="Studio screenshot showing the clip inspector and monitor"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Read-only inspector</strong
+                  ><span
+                    >Effect stacks, timing and source details — inspection
+                    only.</span
+                  >
+                </figcaption>
+              </figure>
+            </div>
           </div>
 
           <div class="engine reveal">
@@ -1686,6 +1996,25 @@ tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
         height="720"
         poster="./media/studio-banner.webp"
       ></video>
+    </dialog>
+
+    <dialog
+      class="tour-dialog lightbox"
+      id="lightbox"
+      aria-label="Studio screenshot"
+    >
+      <div class="tour-head">
+        <strong id="lightbox-caption">Studio capture</strong>
+        <button
+          type="button"
+          class="tour-close"
+          data-lightbox-close
+          aria-label="Close image"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="lightbox-body"><img id="lightbox-img" alt="" /></div>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>
