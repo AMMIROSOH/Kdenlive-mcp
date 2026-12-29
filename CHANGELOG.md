@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.4.0](https://github.com/AMMIROSOH/Kdenlive-mcp/compare/kdenlive-mcp-v1.3.0...kdenlive-mcp-v1.4.0) (2026-12-29)
+
+
+### Features
+
+* bundle melt, ffmpeg, and ffprobe runtimes in release archives ([7921193](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/7921193e2359853e66c592afd69ca2ad2169cdf2))
+* bundle melt, ffmpeg, and ffprobe runtimes in release archives ([d47821e](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/d47821e6cd0fa80eaf6cb636904eb0568d96dbe0))
+
+
+### Bug Fixes
+
+* address runtime bundle review findings ([d981539](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/d98153940a841a3217df63c0df2a7b0eafe520fb))
+* address second runtime bundle review ([0ca696d](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/0ca696df87f06c3da66849263ce51fc785d0d4d0))
+* avoid exponential regex in SPDX license validation ([90104c5](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/90104c52c31f3ce9990fcdc74742059633dbe891))
+* **deps:** clear remaining dependency-review advisories ([35dbf6b](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/35dbf6b4da76bc03b0900cb8dbb09797dce57e09))
+* **deps:** patch Dependabot and CodeQL alerts ([acf78e5](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/acf78e526483e68bd382791e99ad41375723983c))
+* **deps:** patch Dependabot and CodeQL alerts ([c1f334a](https://github.com/AMMIROSOH/Kdenlive-mcp/commit/c1f334aad257f475a5ae7b0c5f2b00611e871071))
+
 ## [1.3.0](https://github.com/AMMIROSOH/Kdenlive-mcp/compare/kdenlive-mcp-v1.2.0...kdenlive-mcp-v1.3.0) (2026-12-28)
 
 
