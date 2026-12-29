@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -47,6 +47,7 @@ async function waitForJob(client: Client, jobId: string) {
     const job = await call<{
       readonly status: string;
       readonly error: string | null;
+      readonly logPath?: string;
     }>(client, 'job_get', { jobId });
     if (job.status === 'succeeded') return job;
     if (job.status === 'failed' || job.status === 'cancelled') {
@@ -189,7 +190,15 @@ async function main(): Promise<void> {
         outputName: 'delivery',
       },
     );
-    await waitForJob(client, render.id);
+    const renderJob = await waitForJob(client, render.id);
+    if (typeof renderJob.logPath === 'string') {
+      const renderLog = await readFile(renderJob.logPath, 'utf8');
+      if (/failed to load|requires a X11 environment/iu.test(renderLog)) {
+        throw new Error(
+          `MCP acceptance render log reported a runtime load failure: ${renderLog.slice(-1000)}`,
+        );
+      }
+    }
     const verification = await call<{ readonly valid: boolean }>(
       client,
       'job_verify',

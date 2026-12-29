@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseStrategy": "external-runtime",
+  "releaseStrategy": "bundled-runtime-with-host-fallback",
   "node": {
     "minimum": "22.0.0",
     "bundled": false
@@ -24,16 +24,79 @@
   "requiredMltServices": {
     "producers": ["avformat"],
     "consumers": ["avformat"],
-    "filters": ["qtext"],
+    "filters": ["qtext", "avfilter.subtitles"],
     "transitions": ["mix", "qtblend"]
   },
   "requiredEncoders": ["ffv1", "pcm_s16le"],
   "recommendedEncoders": ["libx264", "aac"],
+  "requiredFfmpegFilters": [
+    "ebur128",
+    "volumedetect",
+    "blackdetect",
+    "freezedetect",
+    "showwavespic"
+  ],
   "discoveryOrder": [
+    "bundled runtime/ folder beside the application installation root (or KDENLIVE_MCP_RUNTIME=<path>; KDENLIVE_MCP_RUNTIME=host disables bundled lookup)",
     "FFMPEG_PATH/FFPROBE_PATH/MELT_PATH",
     "KDENLIVE_ROOT/MLT_ROOT",
     "standard Kdenlive installation directories",
     "APPDIR and Linux system prefixes",
     "PATH"
-  ]
+  ],
+  "bundledRuntime": {
+    "archiveName": "kdenlive-mcp-runtime-<version>-<platform>-x64",
+    "layout": "runtime/",
+    "platforms": ["windows-x64", "linux-x64"],
+    "windows": {
+      "source": "Kdenlive 26.12.0 package (MLT 7.43.0 and Qt 6) + pinned FFmpeg-Builds GPL shared build",
+      "mlt": "7.43.0",
+      "ffmpeg": "n9.1-7-gb19b76de55",
+      "ffmpegArchive": "config/windows-ffmpeg.json",
+      "qt": "Qt 6 (dynamic)",
+      "modules": ["core", "avformat", "qt6", "xml", "plus"]
+    },
+    "linux": {
+      "source": "Ubuntu 24.04 distribution packages",
+      "mlt": "7.22.0",
+      "ffmpeg": "6.1.1",
+      "qt": "Qt 5 (dynamic)",
+      "modules": ["core", "avformat", "qt", "xml", "plus"]
+    },
+    "components": [
+      {
+        "name": "MLT",
+        "license": "LGPL-2.1-or-later",
+        "distribution": "dynamically loaded modules",
+        "source": "https://www.mltframework.org/"
+      },
+      {
+        "name": "Qt",
+        "license": "LGPL-3.0-only (Windows Qt6) / LGPL-3.0-only (Linux Qt5)",
+        "distribution": "dynamic linking with relink rights",
+        "source": "https://www.qt.io/"
+      },
+      {
+        "name": "FFmpeg",
+        "license": "GPL-3.0-or-later (redistributable Linux and Windows builds; --enable-nonfree rejected)",
+        "distribution": "separate executables and shared libraries",
+        "source": "https://ffmpeg.org/",
+        "windowsBuildSource": "https://github.com/FFmpeg-Builds/FFmpeg-Builds"
+      }
+    ],
+    "checksums": "sha256 published alongside each runtime archive",
+    "signing": "Sigstore cosign bundle and GitHub build provenance attestation",
+    "provenanceFiles": [
+      "runtime/PROVENANCE.json",
+      "runtime/MANIFEST.json",
+      "runtime/LICENSES.md",
+      "runtime/sbom.cdx.json",
+      "runtime/sbom.spdx.json",
+      "runtime/THIRD_PARTY_NOTICES.md"
+    ],
+    "licenseInventory": [
+      "config/runtime-library-licenses.json",
+      "config/windows-ffmpeg.json"
+    ]
+  }
 }

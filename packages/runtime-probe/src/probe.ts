@@ -11,6 +11,7 @@ import {
   parseVersion,
   selectHardwareEncoders,
 } from './parsers.js';
+import { findBundledRuntime } from './discovery.js';
 import { resolveExecutable } from './resolve.js';
 import type { CommandResult, CommandRunner } from './runner.js';
 
@@ -18,40 +19,62 @@ interface ProbeOptions {
   readonly env?: NodeJS.ProcessEnv;
   readonly now?: () => Date;
   readonly runner: CommandRunner;
+  readonly runtimeSearchDirectories?: readonly string[];
+}
+
+interface ConfiguredRuntimePath {
+  readonly path: string;
+  readonly source: 'environment' | 'kdenlive-root' | 'standard-directory';
 }
 
 function configuredRuntimePath(
   env: NodeJS.ProcessEnv,
   explicitName: 'FFMPEG_PATH' | 'FFPROBE_PATH' | 'MELT_PATH',
   executable: 'ffmpeg' | 'ffprobe' | 'melt',
-): string | undefined {
+): ConfiguredRuntimePath | undefined {
   const explicit = env[explicitName];
-  if (explicit !== undefined) return explicit;
-  const roots = [
-    env.KDENLIVE_ROOT,
-    env.MLT_ROOT,
-    process.platform === 'win32' && env.ProgramFiles !== undefined
-      ? join(env.ProgramFiles, 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' && env['ProgramFiles(x86)'] !== undefined
-      ? join(env['ProgramFiles(x86)'], 'Kdenlive')
-      : undefined,
-    process.platform === 'win32' && env.LOCALAPPDATA !== undefined
-      ? join(env.LOCALAPPDATA, 'Programs', 'Kdenlive')
-      : undefined,
-    env.APPDIR,
-    process.platform !== 'win32' ? '/usr' : undefined,
-    process.platform !== 'win32' ? '/usr/local' : undefined,
-    process.platform !== 'win32' ? '/opt/kdenlive' : undefined,
-  ].filter((root): root is string => root !== undefined && root !== '');
+  if (explicit !== undefined) return { path: explicit, source: 'environment' };
+  const rootEntries = [
+    [env.KDENLIVE_ROOT, 'kdenlive-root'],
+    [env.MLT_ROOT, 'kdenlive-root'],
+    [
+      process.platform === 'win32' && env.ProgramFiles !== undefined
+        ? join(env.ProgramFiles, 'Kdenlive')
+        : undefined,
+      'standard-directory',
+    ],
+    [
+      process.platform === 'win32' && env['ProgramFiles(x86)'] !== undefined
+        ? join(env['ProgramFiles(x86)'], 'Kdenlive')
+        : undefined,
+      'standard-directory',
+    ],
+    [
+      process.platform === 'win32' && env.LOCALAPPDATA !== undefined
+        ? join(env.LOCALAPPDATA, 'Programs', 'Kdenlive')
+        : undefined,
+      'standard-directory',
+    ],
+    [env.APPDIR, 'standard-directory'],
+    [process.platform !== 'win32' ? '/usr' : undefined, 'standard-directory'],
+    [
+      process.platform !== 'win32' ? '/usr/local' : undefined,
+      'standard-directory',
+    ],
+    [
+      process.platform !== 'win32' ? '/opt/kdenlive' : undefined,
+      'standard-directory',
+    ],
+  ] as const;
   const fileName =
     process.platform === 'win32' ? `${executable}.exe` : executable;
-  for (const root of roots) {
+  for (const [root, source] of rootEntries) {
+    if (root === undefined || root === '') continue;
     for (const candidate of [
       join(root, 'bin', fileName),
       join(root, fileName),
     ]) {
-      if (existsSync(candidate)) return candidate;
+      if (existsSync(candidate)) return { path: candidate, source };
     }
   }
   return undefined;
@@ -87,24 +110,46 @@ export async function probeCapabilities(
   options: ProbeOptions,
 ): Promise<CapabilitySnapshot> {
   const env = options.env ?? process.env;
-  const ffmpegConfigured = configuredRuntimePath(env, 'FFMPEG_PATH', 'ffmpeg');
-  const ffprobeConfigured = configuredRuntimePath(
+  const bundled = findBundledRuntime({
     env,
-    'FFPROBE_PATH',
-    'ffprobe',
+    ...(options.runtimeSearchDirectories === undefined
+      ? {}
+      : { startDirectories: options.runtimeSearchDirectories }),
+  });
+  const configured = {
+    ffmpeg: configuredRuntimePath(env, 'FFMPEG_PATH', 'ffmpeg'),
+    ffprobe: configuredRuntimePath(env, 'FFPROBE_PATH', 'ffprobe'),
+    melt: configuredRuntimePath(env, 'MELT_PATH', 'melt'),
+  };
+  const resolved = await Promise.all(
+    (['ffmpeg', 'ffprobe', 'melt'] as const).map(async (name) => {
+      if (bundled !== null) {
+        return {
+          path: bundled.executables[name],
+          source: 'bundled' as const,
+        };
+      }
+      const configuredEntry = configured[name];
+      const path = await resolveExecutable(name, configuredEntry?.path, {
+        path: env.PATH,
+      });
+      if (path === null) return { path: null, source: 'missing' as const };
+      if (configuredEntry !== undefined)
+        return { path, source: configuredEntry.source };
+      return { path, source: 'path' as const };
+    }),
   );
-  const meltConfigured = configuredRuntimePath(env, 'MELT_PATH', 'melt');
-  const [ffmpegPath, ffprobePath, meltPath] = await Promise.all([
-    resolveExecutable('ffmpeg', ffmpegConfigured, { path: env.PATH }),
-    resolveExecutable('ffprobe', ffprobeConfigured, { path: env.PATH }),
-    resolveExecutable('melt', meltConfigured, { path: env.PATH }),
-  ]);
+  const [ffmpegResolved, ffprobeResolved, meltResolved] = resolved;
+  const ffmpegPath = ffmpegResolved?.path ?? null;
+  const ffprobePath = ffprobeResolved?.path ?? null;
+  const meltPath = meltResolved?.path ?? null;
 
   const unavailable = {
     available: false,
     path: null,
     version: null,
     error: 'Executable not found',
+    source: 'missing' as const,
   };
 
   const ffmpeg =
@@ -117,11 +162,17 @@ export async function probeCapabilities(
           hardwareAccelerationMethods: [],
           hardwareEncoders: [],
         }
-      : await probeFfmpeg(options.runner, ffmpegPath);
+      : {
+          ...(await probeFfmpeg(options.runner, ffmpegPath)),
+          source: ffmpegResolved?.source ?? ('missing' as const),
+        };
   const ffprobe =
     ffprobePath === null
       ? unavailable
-      : await probeVersion(options.runner, ffprobePath, 'ffprobe');
+      : {
+          ...(await probeVersion(options.runner, ffprobePath, 'ffprobe')),
+          source: ffprobeResolved?.source ?? ('missing' as const),
+        };
   const mlt =
     meltPath === null
       ? {
@@ -131,7 +182,10 @@ export async function probeCapabilities(
           filters: [],
           transitions: [],
         }
-      : await probeMlt(options.runner, meltPath);
+      : {
+          ...(await probeMlt(options.runner, meltPath)),
+          source: meltResolved?.source ?? ('missing' as const),
+        };
 
   return capabilitySnapshotSchema.parse({
     schemaVersion: 1,
@@ -147,7 +201,7 @@ async function probeVersion(
   runner: CommandRunner,
   path: string,
   product: 'ffprobe',
-): Promise<CapabilitySnapshot['ffprobe']> {
+): Promise<Omit<CapabilitySnapshot['ffprobe'], 'source'>> {
   const result = await safeRun(runner, path, ['-version']);
   return {
     available: result.exitCode === 0,
@@ -160,7 +214,7 @@ async function probeVersion(
 async function probeFfmpeg(
   runner: CommandRunner,
   path: string,
-): Promise<CapabilitySnapshot['ffmpeg']> {
+): Promise<Omit<CapabilitySnapshot['ffmpeg'], 'source'>> {
   const [version, codecs, encoders, filters, hwaccels] = await Promise.all([
     safeRun(runner, path, ['-version']),
     safeRun(runner, path, ['-hide_banner', '-codecs']),
@@ -193,7 +247,7 @@ async function probeFfmpeg(
 async function probeMlt(
   runner: CommandRunner,
   path: string,
-): Promise<CapabilitySnapshot['mlt']> {
+): Promise<Omit<CapabilitySnapshot['mlt'], 'source'>> {
   const [version, producers, consumers, filters, transitions] =
     await Promise.all([
       safeRun(runner, path, ['-version']),

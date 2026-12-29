@@ -16,7 +16,7 @@ fi
 cd "$REPO_ROOT"
 pnpm install --frozen-lockfile
 pnpm package:release -- --platform linux --output artifacts/release
-ARCHIVE=$(find "$REPO_ROOT/artifacts/release" -maxdepth 1 -name 'kdenlive-mcp-*-linux-x64.tar.gz' -print | sort | tail -n 1)
+ARCHIVE=$(find "$REPO_ROOT/artifacts/release" -maxdepth 1 -name 'kdenlive-mcp-[0-9]*-linux-x64.tar.gz' -print | sort | tail -n 1)
 [ -n "$ARCHIVE" ] || { echo 'Linux release archive was not created.' >&2; exit 1; }
 rm -rf "$INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"

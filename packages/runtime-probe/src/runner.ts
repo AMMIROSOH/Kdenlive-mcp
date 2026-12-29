@@ -1,4 +1,10 @@
 import { spawn } from 'node:child_process';
+import { delimiter, dirname } from 'node:path';
+
+import {
+  bundledRuntimeEnvironment,
+  bundledRuntimeRootForExecutable,
+} from './discovery.js';
 
 export interface CommandResult {
   readonly exitCode: number;
@@ -28,12 +34,20 @@ const PROBE_ENVIRONMENT = new Set([
   'WINDIR',
 ]);
 
-function probeEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
+function probeEnvironment(executable: string): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(process.env).filter(
       ([name, value]) => PROBE_ENVIRONMENT.has(name) && value !== undefined,
     ),
   );
+  if (bundledRuntimeRootForExecutable(executable) !== null) {
+    Object.assign(environment, bundledRuntimeEnvironment(executable));
+    const pathName = environment.Path === undefined ? 'PATH' : 'Path';
+    environment[pathName] = [dirname(executable), environment[pathName]]
+      .filter((value): value is string => value !== undefined && value !== '')
+      .join(delimiter);
+  }
+  return environment;
 }
 
 export class SpawnCommandRunner implements CommandRunner {
@@ -46,7 +60,7 @@ export class SpawnCommandRunner implements CommandRunner {
         shell: false,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: probeEnvironment(),
+        env: probeEnvironment(executable),
       });
       let stdout = '';
       let stderr = '';

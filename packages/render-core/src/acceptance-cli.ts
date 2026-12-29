@@ -209,6 +209,12 @@ async function main(): Promise<void> {
     throw new Error(
       `Acceptance render failed: ${finished.error ?? finished.status}`,
     );
+  const renderLog = await readFile(finished.logPath, 'utf8');
+  if (/failed to load|requires a X11 environment/iu.test(renderLog)) {
+    throw new Error(
+      `Acceptance render log reported a runtime load failure: ${renderLog.slice(-1000)}`,
+    );
+  }
   const verification = await verifyOutput(OUTPUT, {
     durationFrames: 120,
     fps: project.settings.fps,

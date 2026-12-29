@@ -13,6 +13,9 @@ const output = resolve(
 const packageJson = JSON.parse(
   await readFile(join(root, 'package.json'), 'utf8'),
 );
+const runtimeManifest = JSON.parse(
+  await readFile(join(root, 'config', 'runtime-manifest.json'), 'utf8'),
+);
 
 function pnpmList() {
   return new Promise((resolvePromise, reject) => {
@@ -66,6 +69,73 @@ function visit(node) {
     visit(dependency);
 }
 for (const item of roots) visit(item);
+for (const platform of ['windows', 'linux']) {
+  const info = runtimeManifest.bundledRuntime?.[platform];
+  if (info === undefined) continue;
+  const versions = {
+    melt: info.mlt,
+    ffmpeg: info.ffmpeg,
+    ffprobe: info.ffmpeg,
+  };
+  for (const [name, version] of Object.entries(versions)) {
+    const license =
+      name === 'melt'
+        ? 'LGPL-2.1-or-later'
+        : platform === 'windows'
+          ? 'GPL-3.0-or-later'
+          : 'GPL-2.0-or-later';
+    const bomRef = `pkg:generic/${name}@${version}?platform=${platform}-x64`;
+    components.set(bomRef, {
+      type: 'application',
+      'bom-ref': bomRef,
+      name,
+      version,
+      purl: `pkg:generic/${name}@${version}?platform=${platform}-x64`,
+      licenses: [{ license: { name: license } }],
+      properties: [
+        { name: 'kdenlive-mcp:platform', value: `${platform}-x64` },
+        { name: 'kdenlive-mcp:bundled-runtime', value: 'true' },
+      ],
+    });
+  }
+  components.set(`kdenlive-mcp:runtime:${platform}:qt`, {
+    type: 'library',
+    'bom-ref': `kdenlive-mcp:runtime:${platform}:qt`,
+    name: 'Qt (bundled runtime libraries)',
+    version: info.qt,
+    licenses: [{ license: { name: 'LGPL-3.0-only' } }],
+    properties: [
+      { name: 'kdenlive-mcp:platform', value: `${platform}-x64` },
+      {
+        name: 'kdenlive-mcp:distribution',
+        value: 'dynamic linking with relink rights',
+      },
+    ],
+  });
+}
+const windowsRules = JSON.parse(
+  await readFile(join(root, 'config', 'runtime-library-licenses.json'), 'utf8'),
+).windows;
+const seenWindows = new Set();
+for (const rule of windowsRules) {
+  if (seenWindows.has(rule.name)) continue;
+  seenWindows.add(rule.name);
+  const license =
+    rule.license === '@FFMPEG@' ? 'GPL-3.0-or-later' : rule.license;
+  const bomRef = `kdenlive-mcp:runtime:windows:${rule.name}`;
+  components.set(bomRef, {
+    type: 'library',
+    'bom-ref': bomRef,
+    name: rule.name,
+    version: 'bundled',
+    licenses: [{ license: { name: license } }],
+    properties: [
+      { name: 'kdenlive-mcp:platform', value: 'windows-x64' },
+      { name: 'kdenlive-mcp:bundled-runtime', value: 'true' },
+      { name: 'kdenlive-mcp:source', value: rule.source },
+    ],
+  });
+}
 const sorted = [...components.values()].sort((a, b) =>
   a['bom-ref'].localeCompare(b['bom-ref']),
 );
@@ -92,15 +162,19 @@ const spdxPackages = sorted.map((component, index) => ({
   versionInfo: component.version,
   downloadLocation: 'NOASSERTION',
   filesAnalyzed: false,
-  licenseConcluded: 'NOASSERTION',
-  licenseDeclared: 'NOASSERTION',
-  externalRefs: [
-    {
-      referenceCategory: 'PACKAGE-MANAGER',
-      referenceType: 'purl',
-      referenceLocator: component.purl,
-    },
-  ],
+  licenseConcluded: component.licenses?.[0]?.license?.name ?? 'NOASSERTION',
+  licenseDeclared: component.licenses?.[0]?.license?.name ?? 'NOASSERTION',
+  ...(component.purl === undefined
+    ? {}
+    : {
+        externalRefs: [
+          {
+            referenceCategory: 'PACKAGE-MANAGER',
+            referenceType: 'purl',
+            referenceLocator: component.purl,
+          },
+        ],
+      }),
 }));
 const spdx = {
   spdxVersion: 'SPDX-2.3',
