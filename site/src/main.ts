@@ -1,7 +1,8 @@
 import './style.css';
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const clamp = (value: number, min = 0, max = 1) =>
+  Math.min(max, Math.max(min, value));
 
 /* ---------------- Clipboard ---------------- */
 function flashCopied(button: HTMLElement) {
@@ -34,16 +35,22 @@ async function copyText(text: string, button: HTMLElement) {
   }
 }
 
-document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
-  button.addEventListener('click', () => copyText(button.dataset.copy ?? '', button));
-});
-
-document.querySelectorAll<HTMLButtonElement>('[data-copy-block]').forEach((button) => {
-  button.addEventListener('click', () => {
-    const code = button.closest('.code-block')?.querySelector('[data-code]');
-    copyText(code?.textContent ?? '', button);
+document
+  .querySelectorAll<HTMLButtonElement>('[data-copy]')
+  .forEach((button) => {
+    button.addEventListener('click', () =>
+      copyText(button.dataset.copy ?? '', button),
+    );
   });
-});
+
+document
+  .querySelectorAll<HTMLButtonElement>('[data-copy-block]')
+  .forEach((button) => {
+    button.addEventListener('click', () => {
+      const code = button.closest('.code-block')?.querySelector('[data-code]');
+      copyText(code?.textContent ?? '', button);
+    });
+  });
 
 /* ---------------- Reveal on scroll ---------------- */
 const revealEls = document.querySelectorAll<HTMLElement>('.reveal');
@@ -122,8 +129,12 @@ function initWatch() {
   const scroller = document.getElementById('watch-scroll');
   if (!scroller) return;
   const clips = Array.from(scroller.querySelectorAll<HTMLElement>('.wt-clip'));
-  const feedItems = Array.from(scroller.querySelectorAll<HTMLElement>('#watch-feed li'));
-  const stills = Array.from(scroller.querySelectorAll<HTMLElement>('#watch-monitor .still'));
+  const feedItems = Array.from(
+    scroller.querySelectorAll<HTMLElement>('#watch-feed li'),
+  );
+  const stills = Array.from(
+    scroller.querySelectorAll<HTMLElement>('#watch-monitor .still'),
+  );
   const progress = document.getElementById('watch-progress');
   const timecode = document.getElementById('watch-tc');
   const playhead = document.getElementById('wt-playhead');
@@ -132,7 +143,9 @@ function initWatch() {
   const feedThresholds = [0.08, 0.24, 0.42, 0.58, 0.76];
   const stillThresholds = [0.1, 0.24, 0.42, 0.62, 0.8];
   const revs = ['rev 0', 'rev 4', 'rev 5', 'rev 6', 'rev 7', 'rev 32'];
-  const feedTexts = feedItems.map((item) => item.querySelector<HTMLElement>('.typed')?.dataset.text ?? '');
+  const feedTexts = feedItems.map(
+    (item) => item.querySelector<HTMLElement>('.typed')?.dataset.text ?? '',
+  );
 
   const format = (p: number) => {
     const totalFrames = Math.round(p * 43.5 * 30);
@@ -167,18 +180,25 @@ function initWatch() {
         typed.textContent = text.slice(0, shown);
       }
     });
-    if (feedCount) feedCount.textContent = `${feedOn} gesture${feedOn === 1 ? '' : 's'}`;
+    if (feedCount)
+      feedCount.textContent = `${feedOn} gesture${feedOn === 1 ? '' : 's'}`;
 
     let stillIndex = 0;
     stillThresholds.forEach((t, i) => {
       if (p >= t) stillIndex = i;
     });
-    stills.forEach((img, i) => img.classList.toggle('is-active', i === stillIndex));
+    stills.forEach((img, i) =>
+      img.classList.toggle('is-active', i === stillIndex),
+    );
 
     if (progress) progress.style.transform = `scaleX(${p})`;
     if (timecode) timecode.textContent = format(p);
     if (playhead) playhead.style.setProperty('--p', String(p));
-    if (rev) rev.textContent = p < 0.05 ? revs[0] : revs[Math.min(revs.length - 1, Math.max(1, feedOn))];
+    if (rev)
+      rev.textContent =
+        p < 0.05
+          ? revs[0]
+          : revs[Math.min(revs.length - 1, Math.max(1, feedOn))];
   };
 
   const isStacked = () => window.matchMedia('(max-width: 820px)').matches;
@@ -189,7 +209,9 @@ function initWatch() {
       const typed = item.querySelector<HTMLElement>('.typed');
       if (typed) typed.textContent = feedTexts[index] ?? '';
     });
-    stills.forEach((img, i) => img.classList.toggle('is-active', i === stills.length - 1));
+    stills.forEach((img, i) =>
+      img.classList.toggle('is-active', i === stills.length - 1),
+    );
     if (progress) progress.style.transform = 'scaleX(1)';
     if (timecode) timecode.textContent = format(1);
     if (playhead) playhead.style.setProperty('--p', '1');
@@ -231,9 +253,15 @@ initWatch();
 
 /* ---------------- Videos: timelapse, scrub, tour ---------------- */
 function initVideos() {
-  const timelapse = document.getElementById('timelapse-video') as HTMLVideoElement | null;
-  const tourDialog = document.getElementById('tour-dialog') as HTMLDialogElement | null;
-  const tourVideo = document.getElementById('tour-video') as HTMLVideoElement | null;
+  const timelapse = document.getElementById(
+    'timelapse-video',
+  ) as HTMLVideoElement | null;
+  const tourDialog = document.getElementById(
+    'tour-dialog',
+  ) as HTMLDialogElement | null;
+  const tourVideo = document.getElementById(
+    'tour-video',
+  ) as HTMLVideoElement | null;
 
   if (timelapse && 'IntersectionObserver' in window) {
     const observer = new IntersectionObserver(
@@ -267,7 +295,9 @@ function initVideos() {
     if (typeof tourDialog.close === 'function') tourDialog.close();
     else tourDialog.removeAttribute('open');
   };
-  document.querySelector('[data-tour-close]')?.addEventListener('click', closeTour);
+  document
+    .querySelector('[data-tour-close]')
+    ?.addEventListener('click', closeTour);
   tourDialog?.addEventListener('click', (event) => {
     if (event.target === tourDialog) closeTour();
   });
@@ -276,7 +306,11 @@ function initVideos() {
       tourVideo.pause();
       tourVideo.currentTime = 0;
     }
-    if (timelapse && !reduceMotion.matches && timelapse.getBoundingClientRect().top < window.innerHeight) {
+    if (
+      timelapse &&
+      !reduceMotion.matches &&
+      timelapse.getBoundingClientRect().top < window.innerHeight
+    ) {
       void timelapse.play().catch(() => undefined);
     }
   });
@@ -306,10 +340,14 @@ function initScrub() {
   const video = scrub.querySelector('video');
   const timeLabel = document.getElementById('scrub-time');
   if (!video) return;
-  let duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 9.07;
+  let duration =
+    Number.isFinite(video.duration) && video.duration > 0
+      ? video.duration
+      : 9.07;
 
   const loadMeta = () => {
-    if (Number.isFinite(video.duration) && video.duration > 0) duration = video.duration;
+    if (Number.isFinite(video.duration) && video.duration > 0)
+      duration = video.duration;
   };
   video.addEventListener('loadedmetadata', loadMeta);
 
@@ -345,7 +383,9 @@ initScrub();
 
 /* ---------------- Tabs ---------------- */
 function initTabs() {
-  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.install-tabs [role="tab"]'));
+  const tabs = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.install-tabs [role="tab"]'),
+  );
   if (tabs.length === 0) return;
   const activate = (tab: HTMLButtonElement, focus = false) => {
     tabs.forEach((other) => {
@@ -353,7 +393,9 @@ function initTabs() {
       other.classList.toggle('is-active', selected);
       other.setAttribute('aria-selected', String(selected));
       other.tabIndex = selected ? 0 : -1;
-      const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+      const panel = document.getElementById(
+        other.getAttribute('aria-controls') ?? '',
+      );
       if (panel) panel.hidden = !selected;
     });
     if (focus) tab.focus();
@@ -361,11 +403,18 @@ function initTabs() {
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => activate(tab));
     tab.addEventListener('keydown', (event) => {
-      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
+      if (
+        event.key !== 'ArrowRight' &&
+        event.key !== 'ArrowLeft' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      )
+        return;
       event.preventDefault();
       let next = index;
       if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-      if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === 'ArrowLeft')
+        next = (index - 1 + tabs.length) % tabs.length;
       if (event.key === 'Home') next = 0;
       if (event.key === 'End') next = tabs.length - 1;
       activate(tabs[next], true);
@@ -380,11 +429,25 @@ type OS = 'windows' | 'linux' | 'mac' | 'other';
 
 function detectOS(): OS {
   const ua = navigator.userAgent;
-  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? '';
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } })
+      .userAgentData?.platform ??
+    navigator.platform ??
+    '';
   const haystack = `${platform} ${ua}`.toLowerCase();
   if (haystack.includes('win')) return 'windows';
-  if (haystack.includes('mac') || haystack.includes('iphone') || haystack.includes('ipad')) return 'mac';
-  if (haystack.includes('linux') || haystack.includes('x11') || haystack.includes('cros')) return 'linux';
+  if (
+    haystack.includes('mac') ||
+    haystack.includes('iphone') ||
+    haystack.includes('ipad')
+  )
+    return 'mac';
+  if (
+    haystack.includes('linux') ||
+    haystack.includes('x11') ||
+    haystack.includes('cros')
+  )
+    return 'linux';
   return 'other';
 }
 
@@ -398,7 +461,11 @@ function safeHref(url: string): string {
   return /^https:\/\//.test(url) ? url : '#';
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -411,7 +478,13 @@ function platformIcon(os: OS): string {
   return '#i-download';
 }
 
-function renderRows(container: HTMLElement, assets: ReleaseAsset[], allAssets: ReleaseAsset[], os: OS, isRuntime = false) {
+function renderRows(
+  container: HTMLElement,
+  assets: ReleaseAsset[],
+  allAssets: ReleaseAsset[],
+  os: OS,
+  isRuntime = false,
+) {
   container.replaceChildren();
   if (assets.length === 0) {
     container.append(
@@ -427,7 +500,11 @@ function renderRows(container: HTMLElement, assets: ReleaseAsset[], allAssets: R
   }
   assets.forEach((asset) => {
     const lower = asset.name.toLowerCase();
-    const platform: OS = lower.includes('windows') ? 'windows' : lower.includes('linux') ? 'linux' : 'other';
+    const platform: OS = lower.includes('windows')
+      ? 'windows'
+      : lower.includes('linux')
+        ? 'linux'
+        : 'other';
     const row = el('div', `dl-row${platform === os ? ' is-os' : ''}`);
 
     const info = el('div');
@@ -438,7 +515,18 @@ function renderRows(container: HTMLElement, assets: ReleaseAsset[], allAssets: R
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     use.setAttribute('href', platformIcon(platform));
     icon.append(use);
-    osLine.append(icon, el('span', '', platform === 'windows' ? 'Windows x64' : platform === 'linux' ? 'Linux x64' : asset.name));
+    osLine.append(
+      icon,
+      el(
+        'span',
+        '',
+        platform === 'windows'
+          ? 'Windows x64'
+          : platform === 'linux'
+            ? 'Linux x64'
+            : asset.name,
+      ),
+    );
     if (platform === os) osLine.append(el('span', 'os-tag', 'Your OS'));
     info.append(osLine, el('span', 'dl-file', asset.name));
 
@@ -446,21 +534,26 @@ function renderRows(container: HTMLElement, assets: ReleaseAsset[], allAssets: R
     const link = el('a', 'btn btn-primary');
     link.href = safeHref(asset.url);
     link.rel = 'noopener';
-    link.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>';
+    link.innerHTML =
+      '<svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>';
     link.append(document.createTextNode('Download'));
     actions.append(link);
 
     const meta = el('div', 'dl-meta');
     const size = formatBytes(asset.size);
     if (size) meta.append(el('span', '', size));
-    const sha = allAssets.find((candidate) => candidate.name === `${asset.name}.sha256`);
+    const sha = allAssets.find(
+      (candidate) => candidate.name === `${asset.name}.sha256`,
+    );
     if (sha) {
       const shaLink = el('a', '', 'sha256');
       shaLink.href = safeHref(sha.url);
       shaLink.rel = 'noopener';
       meta.append(shaLink);
     }
-    const sig = allAssets.find((candidate) => candidate.name === `${asset.name}.sigstore.json`);
+    const sig = allAssets.find(
+      (candidate) => candidate.name === `${asset.name}.sigstore.json`,
+    );
     if (sig) {
       const sigLink = el('a', '', 'signature');
       sigLink.href = safeHref(sig.url);
@@ -481,10 +574,16 @@ function renderDownloads() {
   const os = detectOS();
 
   const standard = assets.filter(
-    (asset) => /\.(zip|tar\.gz|tgz)$/i.test(asset.name) && /(windows|linux)/i.test(asset.name) && !/(runtime|self-contained|bundled)/i.test(asset.name),
+    (asset) =>
+      /\.(zip|tar\.gz|tgz)$/i.test(asset.name) &&
+      /(windows|linux)/i.test(asset.name) &&
+      !/(runtime|self-contained|bundled)/i.test(asset.name),
   );
   const runtime = assets.filter(
-    (asset) => /\.(zip|tar\.gz|tgz)$/i.test(asset.name) && /(windows|linux)/i.test(asset.name) && /(runtime|self-contained|bundled)/i.test(asset.name),
+    (asset) =>
+      /\.(zip|tar\.gz|tgz)$/i.test(asset.name) &&
+      /(windows|linux)/i.test(asset.name) &&
+      /(runtime|self-contained|bundled)/i.test(asset.name),
   );
 
   const sortByOS = (list: ReleaseAsset[]) =>
@@ -503,14 +602,24 @@ function renderDownloads() {
   const standardCard = document.getElementById('dl-standard');
   const osBadge = document.getElementById('os-badge');
 
-  if (standardContainer) renderRows(standardContainer, sortByOS(standard), assets, os);
-  if (runtimeContainer) renderRows(runtimeContainer, sortByOS(runtime), assets, os, true);
+  if (standardContainer)
+    renderRows(standardContainer, sortByOS(standard), assets, os);
+  if (runtimeContainer)
+    renderRows(runtimeContainer, sortByOS(runtime), assets, os, true);
 
-  const hasOSAsset = (list: ReleaseAsset[]) => list.some((a) => a.name.toLowerCase().includes(os === 'mac' ? 'macos' : os));
+  const hasOSAsset = (list: ReleaseAsset[]) =>
+    list.some((a) =>
+      a.name.toLowerCase().includes(os === 'mac' ? 'macos' : os),
+    );
   if (standardCard && osBadge) {
     if (standard.length > 0 && hasOSAsset(standard)) {
       standardCard.classList.add('is-recommended');
-      osBadge.textContent = os === 'windows' ? 'Recommended · Windows build' : os === 'linux' ? 'Recommended · Linux build' : 'Recommended';
+      osBadge.textContent =
+        os === 'windows'
+          ? 'Recommended · Windows build'
+          : os === 'linux'
+            ? 'Recommended · Linux build'
+            : 'Recommended';
     } else if (os === 'mac') {
       osBadge.textContent = 'Linux & Windows builds';
     } else {
@@ -518,8 +627,12 @@ function renderDownloads() {
     }
   }
 
-  const releaseLink = document.getElementById('release-link') as HTMLAnchorElement | null;
-  const releaseLink2 = document.getElementById('release-link-2') as HTMLAnchorElement | null;
+  const releaseLink = document.getElementById(
+    'release-link',
+  ) as HTMLAnchorElement | null;
+  const releaseLink2 = document.getElementById(
+    'release-link-2',
+  ) as HTMLAnchorElement | null;
   const releaseMeta = document.getElementById('release-meta');
   if (releaseLink) {
     releaseLink.textContent = release.tag;

@@ -20,10 +20,15 @@ interface ReleaseData {
 
 async function loadRelease(): Promise<ReleaseData> {
   const fallback = JSON.parse(
-    readFileSync(new URL('./src/release-fallback.json', import.meta.url), 'utf8'),
+    readFileSync(
+      new URL('./src/release-fallback.json', import.meta.url),
+      'utf8',
+    ),
   ) as ReleaseData;
   if (process.env.SITE_RELEASE_OVERRIDE) {
-    const override = JSON.parse(readFileSync(process.env.SITE_RELEASE_OVERRIDE, 'utf8')) as ReleaseData;
+    const override = JSON.parse(
+      readFileSync(process.env.SITE_RELEASE_OVERRIDE, 'utf8'),
+    ) as ReleaseData;
     return { ...override, source: 'snapshot' };
   }
   if (process.env.SITE_OFFLINE) {
@@ -35,18 +40,26 @@ async function loadRelease(): Promise<ReleaseData> {
       Accept: 'application/vnd.github+json',
       'User-Agent': 'kdenlive-mcp-site',
     };
-    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers,
-      signal: AbortSignal.timeout(10_000),
-    });
+    if (process.env.GITHUB_TOKEN)
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const response = await fetch(
+      `https://api.github.com/repos/${REPO}/releases/latest`,
+      {
+        headers,
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = (await response.json()) as {
       tag_name: string;
       name: string;
       html_url: string;
       published_at: string;
-      assets?: Array<{ name: string; size: number; browser_download_url: string }>;
+      assets?: Array<{
+        name: string;
+        size: number;
+        browser_download_url: string;
+      }>;
     };
     return {
       tag: data.tag_name,
@@ -61,7 +74,9 @@ async function loadRelease(): Promise<ReleaseData> {
       source: 'api',
     };
   } catch (error) {
-    console.warn(`[release] GitHub API unavailable (${(error as Error).message}); using bundled snapshot.`);
+    console.warn(
+      `[release] GitHub API unavailable (${(error as Error).message}); using bundled snapshot.`,
+    );
     return { ...fallback, source: 'snapshot' };
   }
 }
