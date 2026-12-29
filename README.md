@@ -1,5 +1,7 @@
 # Kdenlive MCP
 
+**Website:** <https://ammirosoh.github.io/kdenlive-mcp/> — scroll-driven studio demo, feature tour and downloads.
+
 Local-first video editing through the Model Context Protocol. Kdenlive MCP keeps
 a versioned JSON project as the source of truth, applies revision-checked timeline
 edits, compiles deterministic MLT, queues renders, generates previews, and verifies

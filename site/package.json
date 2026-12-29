@@ -1,0 +1,16 @@
+{
+  "name": "kdenlive-mcp-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Landing page for Kdenlive MCP",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.1.3"
+  }
+}

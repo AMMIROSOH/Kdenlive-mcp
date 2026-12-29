@@ -1,0 +1,2113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kdenlive MCP — local-first video editing for AI agents</title>
+    <meta
+      name="description"
+      content="Kdenlive MCP lets AI agents edit video through the Model Context Protocol, using the Kdenlive, MLT and FFmpeg tools already on your machine, with a read-only studio you can watch live."
+    />
+    <meta name="theme-color" content="#202326" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta
+      property="og:title"
+      content="Kdenlive MCP — local-first video editing for AI agents"
+    />
+    <meta
+      property="og:description"
+      content="Versioned project JSON, revision-checked timeline edits, deterministic MLT renders, and a read-only Kdenlive-style studio."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://ammirosoh.github.io/kdenlive-mcp/"
+    />
+    <meta
+      property="og:image"
+      content="https://ammirosoh.github.io/kdenlive-mcp/og.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://ammirosoh.github.io/kdenlive-mcp/" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="scroll-progress" aria-hidden="true">
+      <i id="scroll-bar"></i>
+    </div>
+
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect
+          x="9"
+          y="9"
+          width="11"
+          height="11"
+          rx="2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        />
+        <path
+          d="M5 15V6a2 2 0 0 1 2-2h9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path
+          d="m5 13 4 4L19 7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path
+          d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path
+          d="M5 12h14m0 0-5-5m5 5-5 5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+      </symbol>
+      <symbol id="i-github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.57 9.57 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"
+        />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path
+          d="M12 3 5 6v6c0 4.2 2.9 7.8 7 9 4.1-1.2 7-4.8 7-9V6l-7-3Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+        <path
+          d="m9 12 2 2 4-4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-windows" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M3 5.4 10.5 4.4v7.1H3V5.4Zm8.5-1.2L21 3v8.5h-9.5V4.2ZM3 12.5h7.5v7.1L3 18.6v-6.1Zm8.5 0H21V21l-9.5-1.2v-7.3Z"
+        />
+      </symbol>
+      <symbol id="i-linux" viewBox="0 0 24 24">
+        <path
+          d="M12 3c-2 0-3.2 1.6-3.2 3.7 0 1.4.2 2.3-.6 3.7C6.8 12.2 5 14.6 5 17c0 2.4 2.6 4 7 4s7-1.6 7-4c0-2.4-1.8-4.8-3.2-6.6-.8-1.4-.6-2.3-.6-3.7C15.2 4.6 14 3 12 3Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+        />
+        <circle cx="10.3" cy="8" r="0.9" fill="currentColor" />
+        <circle cx="13.7" cy="8" r="0.9" fill="currentColor" />
+        <path d="M10.5 10.5h3l-1.5 1.5z" fill="currentColor" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path
+          d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15ZM4 20.5A2.5 2.5 0 0 1 6.5 18H20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <path
+          d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        />
+        <path
+          d="M12 7v5l3.5 2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24">
+        <path
+          d="M3 11V4h7l10 10-7 7L3 11Zm5-3v.01"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="i-code" viewBox="0 0 24 24">
+        <path
+          d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect
+          x="5"
+          y="10"
+          width="14"
+          height="10"
+          rx="2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        />
+        <path
+          d="M8 10V7a4 4 0 0 1 8 0v3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path
+          d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </symbol>
+    </svg>
+
+    <header class="site-header" id="top">
+      <a class="brand" href="#top" aria-label="Kdenlive MCP home">
+        <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+          <rect
+            x="2"
+            y="2"
+            width="20"
+            height="20"
+            rx="5"
+            fill="#141618"
+            stroke="#3daee9"
+            stroke-width="1.6"
+          />
+          <path
+            d="M7 7v10M7 12h3.5L14 7M10.5 12 14 17"
+            stroke="#3daee9"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+          <circle cx="17.5" cy="8.5" r="1.6" fill="#27ae60" />
+        </svg>
+        <span class="brand-name"
+          >Kdenlive <span class="brand-sub">MCP</span></span
+        >
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#watch" data-nav="watch">Watch</a>
+        <a href="#features" data-nav="features">Features</a>
+        <a href="#try" data-nav="try">Try it</a>
+        <a href="#safety" data-nav="safety">Safety</a>
+        <a href="#downloads" data-nav="downloads">Download</a>
+        <a href="#docs" data-nav="docs">Docs</a>
+        <a href="#film" data-nav="film">Film</a>
+      </nav>
+      <a
+        class="btn btn-ghost btn-sm header-cta"
+        href="https://github.com/AMMIROSOH/Kdenlive-mcp"
+        rel="noopener"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>
+        GitHub
+      </a>
+    </header>
+
+    <main id="main">
+      <!-- ============ HERO ============ -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-grid-bg" aria-hidden="true"></div>
+        <div class="wrap hero-inner">
+          <p class="eyebrow">
+            <span class="live-dot" aria-hidden="true"></span> Local-first · MCP
+            · Kdenlive + MLT + FFmpeg
+          </p>
+          <h1 id="hero-title">
+            Video editing an AI agent can
+            <span class="grad">actually drive</span>.
+          </h1>
+          <p class="hero-pitch">
+            Kdenlive MCP gives an agent a versioned project, revision-checked
+            timeline edits, deterministic MLT renders and a read-only studio
+            where you watch every cut land in real time.
+          </p>
+
+          <ul class="hero-chips" aria-label="Highlights">
+            <li><i class="chip-dot blue"></i>MCP stdio + HTTP</li>
+            <li><i class="chip-dot green"></i>Revision-checked edits</li>
+            <li><i class="chip-dot purple"></i>Read-only studio</li>
+            <li><i class="chip-dot orange"></i>Apache-2.0</li>
+          </ul>
+
+          <div class="hero-actions">
+            <div class="install-command" data-copy-group>
+              <span class="prompt" aria-hidden="true">$</span>
+              <code
+                >kdenlive-mcp --root /path/to/video-workspace --client-id
+                my-mcp-client --studio</code
+              >
+              <button
+                class="copy-btn"
+                type="button"
+                data-copy="kdenlive-mcp --root /path/to/video-workspace --client-id my-mcp-client --studio"
+                aria-label="Copy studio start command"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-copy" />
+                </svg>
+              </button>
+            </div>
+            <div class="hero-buttons">
+              <a class="btn btn-primary" href="#downloads"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#i-download" />
+                </svg>
+                Download</a
+              >
+              <a class="btn btn-ghost" href="#watch"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#i-play" />
+                </svg>
+                Watch it edit</a
+              >
+            </div>
+          </div>
+          <p class="hero-works">
+            <span>Works with</span> Claude Desktop · Cursor · Codex · any MCP
+            client
+          </p>
+
+          <div class="hero-stage">
+            <div class="stage-badge">
+              <span class="live-dot" aria-hidden="true"></span>rev 32 ·
+              picture-lock
+            </div>
+            <div class="window-frame hero-window">
+              <div class="window-bar" aria-hidden="true">
+                <span class="dot"></span><span class="dot"></span
+                ><span class="dot"></span>
+                <span class="window-title"
+                  >Kdenlive MCP Studio — read-only</span
+                >
+                <span class="window-pill">Breeze Dark</span>
+              </div>
+              <div class="hero-banner">
+                <img
+                  class="hero-shot"
+                  src="./media/hero-studio-2000.webp"
+                  srcset="
+                    ./media/hero-studio-1000.webp 1000w,
+                    ./media/hero-studio-2000.webp 2000w,
+                    ./media/hero-studio-2880.webp 2880w
+                  "
+                  sizes="(max-width: 1240px) calc(100vw - 2.5rem), 1180px"
+                  alt="Kdenlive MCP Studio showing a live agent edit: project monitor, timeline, activity feed, and chat"
+                  width="2880"
+                  height="1920"
+                  decoding="async"
+                  fetchpriority="high"
+                />
+              </div>
+            </div>
+
+            <div
+              class="mini-timeline"
+              id="hero-timeline"
+              aria-label="Animated preview of a timeline being edited"
+            >
+              <div class="mt-head" aria-hidden="true">
+                <span class="mt-title"><i class="live-dot"></i> Timeline</span>
+                <span class="mt-time" id="mt-time">00:00:00:00</span>
+              </div>
+              <div class="mt-tracks" aria-hidden="true">
+                <div class="mt-track">
+                  <span class="mt-label v2">V2</span>
+                  <div class="mt-lane">
+                    <span class="mt-clip c-title" style="--s: 18%; --d: 14%"
+                      >Title</span
+                    >
+                    <span class="mt-clip c-title" style="--s: 64%; --d: 16%"
+                      >End card</span
+                    >
+                  </div>
+                </div>
+                <div class="mt-track">
+                  <span class="mt-label v1">V1</span>
+                  <div class="mt-lane">
+                    <span class="mt-clip c-video" style="--s: 0%; --d: 16%"
+                      >Aurora</span
+                    >
+                    <span class="mt-clip c-video" style="--s: 16%; --d: 15%"
+                      >Limb</span
+                    >
+                    <span class="mt-clip c-video" style="--s: 31%; --d: 17%"
+                      >Station</span
+                    >
+                    <span class="mt-clip c-video" style="--s: 48%; --d: 16%"
+                      >Clouds</span
+                    >
+                    <span class="mt-clip c-video" style="--s: 64%; --d: 18%"
+                      >Horizon</span
+                    >
+                    <span class="mt-clip c-image" style="--s: 82%; --d: 18%"
+                      >Sahara</span
+                    >
+                  </div>
+                </div>
+                <div class="mt-track">
+                  <span class="mt-label a1">A1</span>
+                  <div class="mt-lane">
+                    <span class="mt-clip c-audio" style="--s: 0%; --d: 100%"
+                      >Music · Goldberg Variations</span
+                    >
+                  </div>
+                </div>
+                <div
+                  class="mt-playhead"
+                  id="mt-playhead"
+                  aria-hidden="true"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ WATCH AN AGENT EDIT ============ -->
+      <section class="watch" id="watch" aria-labelledby="watch-title">
+        <div class="watch-scroll" id="watch-scroll">
+          <div class="watch-sticky">
+            <div class="wrap watch-inner">
+              <div class="watch-topline">
+                <div class="section-head watch-head">
+                  <p class="kicker">01 · Watch an agent edit</p>
+                  <h2 id="watch-title">Scroll to roll the edit.</h2>
+                  <p class="section-lede">
+                    Every revision streams over SSE. Clips glide in, the
+                    activity feed reports the tool calls, and the monitor
+                    refreshes at the playhead — while you scroll.
+                  </p>
+                </div>
+                <div class="watch-cue" id="watch-hint" aria-hidden="true">
+                  <span class="cue-mouse"><i></i></span>
+                  <span>Keep scrolling</span>
+                </div>
+              </div>
+
+              <ol class="watch-steps" id="watch-steps" aria-hidden="true">
+                <li class="is-active"><i></i><span>Import clips</span></li>
+                <li><i></i><span>Add markers</span></li>
+                <li><i></i><span>Write captions</span></li>
+                <li><i></i><span>Layer titles</span></li>
+                <li><i></i><span>Picture-lock</span></li>
+              </ol>
+
+              <div class="watch-grid">
+                <div class="watch-col watch-monitor-col">
+                  <div class="panel monitor-panel">
+                    <div class="panel-title">
+                      <span>Project Monitor</span>
+                      <span class="mono">1280×720 · 30 fps</span>
+                    </div>
+                    <div class="monitor-screen" id="watch-monitor">
+                      <img
+                        class="still is-active"
+                        src="./media/stills/stage-1-hq.webp"
+                        alt="Monitor preview before the agent starts"
+                        width="640"
+                        height="360"
+                      />
+                      <img
+                        class="still"
+                        src="./media/stills/stage-2-hq.webp"
+                        alt="Monitor preview as the first clips arrive"
+                        width="640"
+                        height="360"
+                        loading="lazy"
+                      />
+                      <img
+                        class="still"
+                        src="./media/stills/stage-3-hq.webp"
+                        alt="Monitor preview mid-edit"
+                        width="640"
+                        height="360"
+                        loading="lazy"
+                      />
+                      <img
+                        class="still"
+                        src="./media/stills/stage-4-hq.webp"
+                        alt="Monitor preview with overlays and markers"
+                        width="640"
+                        height="360"
+                        loading="lazy"
+                      />
+                      <img
+                        class="still"
+                        src="./media/stills/stage-5-hq.webp"
+                        alt="Monitor preview of the finished edit"
+                        width="640"
+                        height="360"
+                        loading="lazy"
+                      />
+                    </div>
+                    <div class="monitor-bar" aria-hidden="true">
+                      <span class="mbtn"
+                        ><svg class="icon"><use href="#i-play" /></svg
+                      ></span>
+                      <div class="mprogress"><i id="watch-progress"></i></div>
+                      <span class="mono" id="watch-tc">00:00:00:00</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="watch-col watch-timeline-col">
+                  <div class="panel timeline-panel">
+                    <div class="panel-title">
+                      <span
+                        >Timeline
+                        <span class="panel-pill">Follow agent</span></span
+                      >
+                      <span class="mono" id="watch-rev">rev 0</span>
+                    </div>
+                    <div class="wt-rule" aria-hidden="true">
+                      <span>00:00</span><span>00:10</span><span>00:20</span
+                      ><span>00:30</span><span>00:40</span><span>00:50</span>
+                    </div>
+                    <div class="wt-tracks">
+                      <div class="wt-track">
+                        <span class="wt-label v2">V2</span>
+                        <div class="wt-lane">
+                          <span
+                            class="wt-clip c-title"
+                            style="--s: 22%; --w: 20%"
+                            data-clip="4"
+                            >Thunderheads</span
+                          >
+                          <span
+                            class="wt-clip c-title"
+                            style="--s: 46%; --w: 14%"
+                            data-clip="5"
+                            >Sahara</span
+                          >
+                          <span
+                            class="wt-clip c-title"
+                            style="--s: 82%; --w: 16%"
+                            data-clip="7"
+                            >End card</span
+                          >
+                        </div>
+                      </div>
+                      <div class="wt-track">
+                        <span class="wt-label v1">V1</span>
+                        <div class="wt-lane">
+                          <span
+                            class="wt-clip c-video"
+                            style="--s: 0%; --w: 17%"
+                            data-clip="0"
+                            >Aurora opener</span
+                          >
+                          <span
+                            class="wt-clip c-video"
+                            style="--s: 17%; --w: 16%"
+                            data-clip="1"
+                            >Earth limb</span
+                          >
+                          <span
+                            class="wt-clip c-video"
+                            style="--s: 33%; --w: 16%"
+                            data-clip="2"
+                            >Station pass</span
+                          >
+                          <span
+                            class="wt-clip c-video"
+                            style="--s: 49%; --w: 15%"
+                            data-clip="3"
+                            >Pacific clouds</span
+                          >
+                          <span
+                            class="wt-clip c-video"
+                            style="--s: 64%; --w: 17%"
+                            data-clip="6"
+                            >Desert pass</span
+                          >
+                          <span
+                            class="wt-clip c-image"
+                            style="--s: 81%; --w: 19%"
+                            data-clip="6"
+                            >Sahara</span
+                          >
+                        </div>
+                      </div>
+                      <div class="wt-track">
+                        <span class="wt-label a1">A1</span>
+                        <div class="wt-lane">
+                          <span
+                            class="wt-clip c-audio waveform"
+                            style="--s: 0%; --w: 100%"
+                            data-clip="3"
+                            >Aria · J.S. Bach</span
+                          >
+                        </div>
+                      </div>
+                      <div class="wt-track">
+                        <span class="wt-label a2">A2</span>
+                        <div class="wt-lane">
+                          <span
+                            class="wt-clip c-audio waveform"
+                            style="--s: 0%; --w: 100%"
+                            data-clip="5"
+                            >Variation 7 · underlay</span
+                          >
+                        </div>
+                      </div>
+                      <div
+                        class="wt-playhead"
+                        id="wt-playhead"
+                        aria-hidden="true"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="watch-col watch-feed-col">
+                  <div class="panel feed-panel">
+                    <div class="panel-title">
+                      <span>Agent Activity</span>
+                      <span class="mono" id="watch-feed-count">0 gestures</span>
+                    </div>
+                    <ol class="feed" id="watch-feed">
+                      <li data-step="0" data-kind="video">
+                        <span class="feed-dot"></span>
+                        <div>
+                          <strong class="feed-tool">Added clips (6)</strong>
+                          <span
+                            class="typed"
+                            data-text="imported aurora, limb, station, clouds, desert, horizon"
+                            >imported aurora, limb, station, clouds, desert,
+                            horizon</span
+                          >
+                        </div>
+                        <em>rev 4</em>
+                      </li>
+                      <li data-step="1" data-kind="image">
+                        <span class="feed-dot"></span>
+                        <div>
+                          <strong class="feed-tool"
+                            >Edited markers (add marker)</strong
+                          >
+                          <span
+                            class="typed"
+                            data-text="added a marker at 1.2s to flag the beat"
+                            >added a marker at 1.2s to flag the beat</span
+                          >
+                        </div>
+                        <em>rev 5</em>
+                      </li>
+                      <li data-step="2" data-kind="title">
+                        <span class="feed-dot"></span>
+                        <div>
+                          <strong class="feed-tool"
+                            >Edited captions (add caption)</strong
+                          >
+                          <span
+                            class="typed"
+                            data-text="captioned the opening line"
+                            >captioned the opening line</span
+                          >
+                        </div>
+                        <em>rev 6</em>
+                      </li>
+                      <li data-step="3" data-kind="title">
+                        <span class="feed-dot"></span>
+                        <div>
+                          <strong class="feed-tool"
+                            >Added text overlays (add text)</strong
+                          >
+                          <span
+                            class="typed"
+                            data-text="added title card — Above the Horizon"
+                            >added title card — Above the Horizon</span
+                          >
+                        </div>
+                        <em>rev 7</em>
+                      </li>
+                      <li data-step="4" data-kind="lock">
+                        <span class="feed-dot"></span>
+                        <div>
+                          <strong class="feed-tool">Saved a checkpoint</strong>
+                          <span
+                            class="typed"
+                            data-text="picture-lock saved at rev 32"
+                            >picture-lock saved at rev 32</span
+                          >
+                        </div>
+                        <em>rev 32</em>
+                      </li>
+                    </ol>
+                    <div class="chat-bubble" aria-hidden="true">
+                      <span>Looks great. Checkpoint this as picture-lock.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wrap showcase">
+          <div class="showcase-copy">
+            <p class="kicker">The real thing</p>
+            <h3>Ten seconds, empty timeline to finished cut.</h3>
+            <p>
+              This is a real build time-lapse from the studio, not a mockup.
+              Prefer the full walkthrough? The 57-second feature tour covers the
+              timeline, monitor, inspector, time machine, ghost compare and
+              chat.
+            </p>
+            <div class="showcase-stats">
+              <div><strong>9.4 s</strong><span>build time-lapse</span></div>
+              <div><strong>14 clips</strong><span>on 5 tracks</span></div>
+              <div><strong>rev 32</strong><span>picture-lock</span></div>
+            </div>
+            <button class="btn btn-primary" type="button" data-tour-open>
+              <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+              Watch the 57 s feature tour
+            </button>
+          </div>
+          <div class="showcase-video window-frame">
+            <div class="video-chrome" aria-hidden="true">
+              <span><i class="rec-dot"></i> agent-build-timelapse.mp4</span>
+              <span>muted · looping</span>
+            </div>
+            <video
+              id="timelapse-video"
+              src="./media/agent-build-timelapse.mp4"
+              poster="./media/timelapse-poster.webp"
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              width="1280"
+              height="720"
+              aria-label="Time-lapse of the agent building a project in the studio"
+            ></video>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FEATURES ============ -->
+      <section class="features" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">02 · Everything the studio shows</p>
+            <h2 id="features-title">Inspect like a Kdenlive editor.</h2>
+            <p class="section-lede">
+              The browser studio reuses Kdenlive's Breeze Dark palette and clip
+              colours, and every panel is read-only by construction.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card span-7 reveal">
+              <div class="thumb thumb-tl2" aria-hidden="true">
+                <div class="tl2-head">
+                  <span>Timeline</span
+                  ><span class="mono">5 tracks · 14 clips · 00:00:43:15</span>
+                </div>
+                <div class="tl2-ruler">
+                  <span>00:00</span><span>00:10</span><span>00:20</span
+                  ><span>00:30</span><span>00:40</span><span>00:50</span>
+                </div>
+                <div class="tl2-body">
+                  <div class="tl2-track">
+                    <span class="tl2-label v2">V3</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip title" style="--s: 18%; --w: 11%"
+                        >Thunderheads</span
+                      >
+                      <span class="tl2-clip title" style="--s: 22%; --w: 13%"
+                        >Variation inset</span
+                      >
+                      <span class="tl2-clip image" style="--s: 44%; --w: 11%"
+                        >Sahara inset</span
+                      >
+                      <span class="tl2-clip title" style="--s: 82%; --w: 14%"
+                        >End card</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label v1">V2</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip title" style="--s: 10%; --w: 8%"
+                        >Cold open</span
+                      >
+                      <span class="tl2-clip title" style="--s: 70%; --w: 8%"
+                        >Night side</span
+                      >
+                      <span class="tl2-clip title" style="--s: 84%; --w: 12%"
+                        >End card</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label v1">V1</span>
+                    <div class="tl2-lane">
+                      <span class="tl2-clip video" style="--s: 0%; --w: 15%"
+                        >Aurora opener</span
+                      >
+                      <span class="tl2-clip video" style="--s: 15%; --w: 15%"
+                        >Earth limb</span
+                      >
+                      <span class="tl2-clip video" style="--s: 30%; --w: 15%"
+                        >Station pass</span
+                      >
+                      <span class="tl2-clip video" style="--s: 45%; --w: 14%"
+                        >Pacific clouds</span
+                      >
+                      <span class="tl2-clip video" style="--s: 59%; --w: 12%"
+                        >Desert pass</span
+                      >
+                      <span class="tl2-clip video" style="--s: 71%; --w: 12%"
+                        >Earth horizon</span
+                      >
+                      <span class="tl2-clip image" style="--s: 83%; --w: 17%"
+                        >Sahara from orbit</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label a1">A1</span>
+                    <div class="tl2-lane">
+                      <span
+                        class="tl2-clip audio wave"
+                        style="--s: 0%; --w: 84%"
+                        >Aria · J.S. Bach</span
+                      >
+                    </div>
+                  </div>
+                  <div class="tl2-track">
+                    <span class="tl2-label a2">A2</span>
+                    <div class="tl2-lane">
+                      <span
+                        class="tl2-clip audio wave"
+                        style="--s: 0%; --w: 84%"
+                        >Variation 7 · underlay</span
+                      >
+                    </div>
+                  </div>
+                  <span class="tl2-playhead"></span>
+                </div>
+              </div>
+              <h3>Timeline</h3>
+              <p>
+                Revisions stream over SSE. Clips glide and pulse, transitions
+                and markers appear as tools commit them.
+              </p>
+              <span class="feat-tag">SSE stream</span>
+            </article>
+
+            <article class="feature-card span-5 reveal">
+              <div class="thumb thumb-insp2" aria-hidden="true">
+                <div class="insp2-head">
+                  <span>Clip Inspector · Earth limb</span
+                  ><span class="insp-pill">keyframes</span>
+                </div>
+                <div class="insp2-body">
+                  <div class="insp2-stack">
+                    <div class="insp2-effect">
+                      <span>Opacity</span><em>0 → 100%</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                    <div class="insp2-effect">
+                      <span>Transform</span><em>106%</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                    <div class="insp2-effect">
+                      <span>Volume</span><em>0.0 dB</em
+                      ><i class="kf-line"><b></b><b></b><b></b></i>
+                    </div>
+                  </div>
+                  <div class="insp2-graph">
+                    <svg viewBox="0 0 200 100" preserveAspectRatio="none">
+                      <path
+                        class="grid"
+                        d="M0 25H200M0 50H200M0 75H200M50 0V100M100 0V100M150 0V100"
+                      />
+                      <path
+                        class="curve c1"
+                        d="M0 88 C 44 86, 58 18, 102 26 S 160 78, 200 12"
+                      />
+                      <path
+                        class="curve c2"
+                        d="M0 22 C 50 26, 62 82, 102 78 S 160 42, 200 84"
+                      />
+                      <circle class="kf k1" cx="102" cy="26" r="4" />
+                      <circle class="kf k2" cx="200" cy="12" r="4" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <h3>Inspector &amp; curves</h3>
+              <p>
+                Effect stacks, clip timing and keyframe curves for opacity,
+                transform, crop, volume and pan.
+              </p>
+              <span class="feat-tag">keyframes</span>
+            </article>
+
+            <article class="feature-card span-5 reveal">
+              <div class="thumb thumb-mon2" aria-hidden="true">
+                <div class="mon2-head">
+                  <span>Project Monitor</span
+                  ><span class="mono">1280×720 · 30 fps</span>
+                </div>
+                <div class="mon2-screen">
+                  <img
+                    src="./media/crops/monitor-final-hq.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <span class="mon2-badge">cached</span>
+                  <span class="mon2-scan"></span>
+                  <span class="mon2-caption">Above the Horizon · rev 32</span>
+                </div>
+                <div class="mon2-bar">
+                  <span class="mon2-btn"
+                    ><svg class="icon"><use href="#i-play" /></svg
+                  ></span>
+                  <span class="mon2-track"><i></i></span>
+                  <span class="mono">00:00:03:15</span>
+                </div>
+              </div>
+              <h3>Monitor</h3>
+              <p>
+                Cached stills at the playhead, plus 480p and 720p range playback
+                with audio.
+              </p>
+              <span class="feat-tag">480p / 720p</span>
+            </article>
+
+            <article class="feature-card span-7 reveal">
+              <div class="thumb thumb-ghost2" aria-hidden="true">
+                <div class="ghost2-frame">
+                  <img
+                    class="g2-under"
+                    src="./media/crops/frame-aurora-hq.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <img
+                    class="g2-over"
+                    src="./media/crops/monitor-final-hq.webp"
+                    alt=""
+                    width="640"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <span class="g2-line"></span>
+                  <span class="g2-tag l">before · no titles</span>
+                  <span class="g2-tag r">after · rev 32</span>
+                </div>
+              </div>
+              <h3>Ghost compare</h3>
+              <p>
+                Before/after overlay between revisions to see exactly what a
+                tool call changed on screen.
+              </p>
+              <span class="feat-tag">diff overlay</span>
+            </article>
+
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-tm2" aria-hidden="true">
+                <div class="tm2-head">
+                  <span>History</span><span class="mono">rev 32 · live</span>
+                </div>
+                <div class="tm2-list">
+                  <div class="tm2-row is-current">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 32 · picture-lock</strong
+                      ><small>checkpoint saved</small>
+                    </div>
+                    <em>00:43:15</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 31 · text overlays</strong
+                      ><small>added 2 text overlays</small>
+                    </div>
+                    <em>00:41:10</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 30 · captions</strong
+                      ><small>added 1 caption</small>
+                    </div>
+                    <em>00:37:22</em>
+                  </div>
+                  <div class="tm2-row">
+                    <span class="tm2-dot"></span>
+                    <div>
+                      <strong>rev 29 · marker</strong
+                      ><small>marker at 00:01:06</small>
+                    </div>
+                    <em>00:33:04</em>
+                  </div>
+                </div>
+              </div>
+              <h3>Time machine</h3>
+              <p>
+                Revision history with checkpoint restore, so you can rewind an
+                agent's edit and replay it.
+              </p>
+              <span class="feat-tag">checkpoints</span>
+            </article>
+
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-bin2" aria-hidden="true">
+                <div class="bin2-grid">
+                  <figure>
+                    <img
+                      src="./media/crops/frame-aurora-hq.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>00-aurora-opener.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-limb-hq.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>01-earth-limb.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-nile-hq.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>02-station-orbit.mp4</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      src="./media/crops/frame-sahara-hq.webp"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <figcaption>
+                      <span>03-sahara-still.png</span><i>USED</i>
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+              <h3>Project bin</h3>
+              <p>
+                Every ingested asset with thumbnails, duration and usage state —
+                managed copies or external references.
+              </p>
+              <span class="feat-tag">assets</span>
+            </article>
+
+            <article class="feature-card span-4 reveal">
+              <div class="thumb thumb-chat2" aria-hidden="true">
+                <div class="chat2-head">
+                  <span>Studio Chat</span
+                  ><span class="mono">talk to the agent</span>
+                </div>
+                <div class="chat2-body">
+                  <div class="cmsg agent">
+                    Added the horizon B-roll and put a dissolve on the
+                    opener.<small>agent · 23:11</small>
+                  </div>
+                  <div class="cmsg user">
+                    Tighten the opening and flag the beat.<small
+                      >you · 23:12</small
+                    >
+                  </div>
+                  <div class="cmsg agent">
+                    Applied your note — added a marker at 1.2 seconds.<small
+                      >agent · 23:12</small
+                    >
+                  </div>
+                </div>
+                <div class="chat2-input">
+                  <span>Message the agent while it edits…</span><b>Send</b>
+                </div>
+              </div>
+              <h3>Studio chat</h3>
+              <p>
+                Point at a clip or frame, send a note, and the agent picks it up
+                on its next studio wait.
+              </p>
+              <span class="feat-tag">studio_wait</span>
+            </article>
+
+            <article class="feature-card span-6 reveal">
+              <div class="thumb thumb-wave2" aria-hidden="true">
+                <div class="wave2-head">
+                  <span>A1 · Music — Aria · J.S. Bach</span
+                  ><span class="mono">ruler 00:00:43:15</span>
+                </div>
+                <div class="wave2-lane">
+                  <svg viewBox="0 0 600 64" preserveAspectRatio="none">
+                    <path
+                      class="wf wf-a"
+                      d="M0,32 L6,29.9 L12,23.0 L18,14.4 L24,12.1 L30,14.9 L36,28.8 L42,28.3 L48,30.7 L54,31.0 L60,22.7 L66,28.5 L72,23.1 L78,26.1 L84,29.5 L90,39.7 L96,47.4 L102,47.1 L108,45.9 L114,45.4 L120,36.4 L126,37.7 L132,30.9 L138,22.8 L144,26.0 L150,25.0 L156,26.2 L162,35.9 L168,25.2 L174,19.9 L180,21.7 L186,9.5 L192,14.2 L198,17.9 L204,21.3 L210,30.7 L216,33.8 L222,40.7 L228,44.7 L234,43.1 L240,45.9 L246,36.4 L252,36.5 L258,35.0 L264,34.6 L270,42.2 L276,41.1 L282,49.0 L288,43.7 L294,36.5 L300,21.8 L306,22.9 L312,17.4 L318,11.8 L324,15.4 L330,18.9 L336,29.6 L342,32.1 L348,33.9 L354,26.9 L360,23.8 L366,27.3 L372,33.1 L378,30.3 L384,40.6 L390,45.7 L396,55.3 L402,56.6 L408,53.9 L414,45.0 L420,42.3 L426,29.4 L432,24.8 L438,21.6 L444,21.5 L450,31.0 L456,33.7 L462,25.1 L468,28.4 L474,27.0 L480,23.0 L486,10.9 L492,10.9 L498,25.6 L504,23.7 L510,35.0 L516,41.7 L522,46.8 L528,47.7 L534,50.3 L540,44.5 L546,33.5 L552,33.4 L558,29.6 L564,39.0 L570,42.3 L576,42.6 L582,39.6 L588,38.6 L594,25.1 L600,17.9"
+                    />
+                  </svg>
+                </div>
+                <div class="wave2-lane alt">
+                  <svg viewBox="0 0 600 64" preserveAspectRatio="none">
+                    <path
+                      class="wf wf-b"
+                      d="M0,32 L6,29.3 L12,24.6 L18,23.4 L24,16.5 L30,23.1 L36,30.9 L42,28.9 L48,28.0 L54,29.3 L60,27.5 L66,30.1 L72,28.3 L78,31.0 L84,32.3 L90,42.0 L96,42.7 L102,49.7 L108,45.1 L114,46.4 L120,38.0 L126,38.6 L132,33.5 L138,29.9 L144,26.6 L150,31.3 L156,28.9 L162,31.4 L168,27.8 L174,24.8 L180,24.0 L186,16.1 L192,17.6 L198,17.2 L204,27.3 L210,29.3 L216,33.3 L222,36.1 L228,38.2 L234,38.6 L240,36.2 L246,35.6 L252,39.2 L258,38.2 L264,36.9 L270,37.2 L276,43.1 L282,40.0 L288,37.5 L294,29.8 L300,26.8 L306,17.7 L312,19.9 L318,15.2 L324,15.9 L330,28.2 L336,24.4 L342,34.1 L348,33.1 L354,30.8 L360,32.0 L366,25.4 L372,33.8 L378,34.9 L384,34.2 L390,42.4 L396,41.3 L402,46.1 L408,49.5 L414,38.2 L420,37.9 L426,29.7 L432,29.9 L438,20.9 L444,25.4 L450,30.5 L456,29.2 L462,26.8 L468,29.9 L474,26.0 L480,23.9 L486,18.4 L492,16.3 L498,26.4 L504,27.0 L510,36.6 L516,36.7 L522,48.3 L528,48.7 L534,39.1 L540,38.5 L546,31.5 L552,37.8 L558,37.6 L564,32.4 L570,40.4 L576,33.6 L582,38.5 L588,35.8 L594,25.3 L600,23.5"
+                    />
+                  </svg>
+                </div>
+                <span class="wave2-playhead"></span>
+              </div>
+              <h3>Waveforms</h3>
+              <p>
+                Audio waveforms drawn over timeline clips, so levels and cuts
+                are visible at a glance.
+              </p>
+              <span class="feat-tag">audio</span>
+            </article>
+
+            <article class="feature-card span-6 reveal">
+              <div class="thumb thumb-rq2" aria-hidden="true">
+                <div class="rq2-head">
+                  <span>Render Queue</span
+                  ><span class="mono">durable jobs</span>
+                </div>
+                <div class="rq2-row">
+                  <span class="rq2-name">preview-480p.mp4</span>
+                  <span class="rq2-bar"><i style="--v: 100%"></i></span>
+                  <span class="rq2-pct">100%</span>
+                  <span class="rq2-state done">done</span>
+                </div>
+                <div class="rq2-row">
+                  <span class="rq2-name">preview-720p.mp4</span>
+                  <span class="rq2-bar"
+                    ><i class="running" style="--v: 78%"></i
+                  ></span>
+                  <span class="rq2-pct">78%</span>
+                  <span class="rq2-state run">render</span>
+                </div>
+                <div class="rq2-row">
+                  <span class="rq2-name">export-final.mp4</span>
+                  <span class="rq2-bar"><i style="--v: 0%"></i></span>
+                  <span class="rq2-pct">queued</span>
+                  <span class="rq2-state">wait</span>
+                </div>
+                <div class="rq2-checks">
+                  <span>duration ✓</span><span>streams ✓</span
+                  ><span>A/V sync ✓</span><span>loudness ✓</span>
+                </div>
+              </div>
+              <h3>Render queue</h3>
+              <p>
+                Durable export jobs with progress, cancellation and output
+                verification from the studio panel.
+              </p>
+              <span class="feat-tag">verified output</span>
+            </article>
+          </div>
+
+          <div class="gallery reveal" aria-labelledby="gallery-title">
+            <div class="gallery-head">
+              <div>
+                <p class="kicker">Frames from the session</p>
+                <h3 id="gallery-title">The studio, uncropped.</h3>
+              </div>
+              <span class="gallery-note">Real captures · click to enlarge</span>
+            </div>
+            <div class="gallery-grid">
+              <figure class="gallery-item gallery-main">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  aria-label="Enlarge: Above the Horizon at picture-lock, rev 32"
+                  data-lightbox="./media/crops/gallery-studio-hq.webp"
+                  data-caption="Above the Horizon at picture-lock — rev 32 in the read-only studio"
+                >
+                  <img
+                    src="./media/crops/gallery-studio-hq.webp"
+                    alt="Kdenlive MCP Studio at picture-lock, showing the Project Bin, Project Monitor, Clip Inspector, Activity feed, Studio Chat and 5-track timeline"
+                    width="1400"
+                    height="933"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Picture-lock, rev 32</strong
+                  ><span
+                    >Bin, monitor, inspector, activity feed, chat and the full
+                    five-track timeline.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  aria-label="Enlarge: live chat during an edit"
+                  data-lightbox="./media/crops/gallery-chat-hq.webp"
+                  data-caption="Studio Chat — the agent replies to a note and flags the beat"
+                >
+                  <img
+                    src="./media/crops/gallery-chat-hq.webp"
+                    alt="Studio screenshot showing a live chat exchange and the updated timeline"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Live chat during an edit</strong
+                  ><span
+                    >A note reaches the agent on its next studio wait.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  aria-label="Enlarge: range playback in the monitor"
+                  data-lightbox="./media/crops/gallery-playback-hq.webp"
+                  data-caption="Range playback in the monitor at 480p with cached frames"
+                >
+                  <img
+                    src="./media/crops/gallery-playback-hq.webp"
+                    alt="Studio screenshot showing monitor range playback and cached frames"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Range playback</strong
+                  ><span
+                    >480p and 720p previews with audio and cached stills.</span
+                  >
+                </figcaption>
+              </figure>
+              <figure class="gallery-item">
+                <button
+                  type="button"
+                  class="gallery-btn"
+                  aria-label="Enlarge: read-only clip inspector"
+                  data-lightbox="./media/crops/gallery-layout-hq.webp"
+                  data-caption="The studio layout showing the bin, monitor, and clip inspector read-only"
+                >
+                  <img
+                    src="./media/crops/gallery-layout-hq.webp"
+                    alt="Studio screenshot showing the clip inspector and monitor"
+                    width="1400"
+                    height="887"
+                    loading="lazy"
+                  />
+                </button>
+                <figcaption>
+                  <strong>Read-only inspector</strong
+                  ><span
+                    >Effect stacks, timing and source details — inspection
+                    only.</span
+                  >
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="engine reveal">
+            <div class="engine-head">
+              <span class="kicker">Under the hood</span>
+              <h3>The editing engine behind the studio.</h3>
+            </div>
+            <ul class="engine-chips">
+              <li>Tracks &amp; clips</li>
+              <li>Linked A/V</li>
+              <li>Ripple · move · split</li>
+              <li>Speed &amp; properties</li>
+              <li>Transitions</li>
+              <li>Text &amp; captions</li>
+              <li>Markers &amp; chapters</li>
+              <li>Recipes</li>
+              <li>OTIO 0.18.1</li>
+              <li>Kdenlive 26.12 export</li>
+              <li>A/V sync checks</li>
+              <li>Loudness · black frames</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ INTERACTIVE ============ -->
+      <section class="try" id="try" aria-labelledby="try-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">03 · Try it</p>
+            <h2 id="try-title">Drag it. Scrub it. Paste it.</h2>
+            <p class="section-lede">
+              Three small interactions with the real captures and the real
+              install steps.
+            </p>
+          </div>
+
+          <div class="try-grid">
+            <div class="try-card">
+              <div class="try-card-head">
+                <div>
+                  <h3>Kdenlive vs. MCP Studio</h3>
+                  <p class="try-note">
+                    Drag the handle — Breeze Dark on both sides, arrow keys work
+                    too.
+                  </p>
+                </div>
+                <span class="try-chip">before / after</span>
+              </div>
+              <div class="ba is-pristine" id="compare" style="--pos: 50%">
+                <img
+                  class="ba-img"
+                  src="./media/crops/compare-studio-hq.webp"
+                  alt="Kdenlive MCP Studio"
+                  width="1600"
+                  height="900"
+                  loading="lazy"
+                />
+                <div class="ba-before">
+                  <img
+                    class="ba-img"
+                    src="./media/crops/compare-kdenlive-hq.webp"
+                    alt="The Kdenlive 26.04 window for comparison"
+                    width="1600"
+                    height="900"
+                    loading="lazy"
+                  />
+                </div>
+                <div class="ba-handle" aria-hidden="true"><span></span></div>
+                <span class="ba-tag left" aria-hidden="true"
+                  >Kdenlive 26.04</span
+                >
+                <span class="ba-tag right" aria-hidden="true">MCP Studio</span>
+                <span class="ba-hint" id="ba-hint" aria-hidden="true"
+                  >drag me</span
+                >
+                <input
+                  class="ba-range"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="50"
+                  step="0.5"
+                  aria-label="Reveal Kdenlive versus the MCP Studio"
+                />
+              </div>
+            </div>
+
+            <div class="try-card">
+              <div class="try-card-head">
+                <div>
+                  <h3>Hover to scrub</h3>
+                  <p class="try-note">
+                    Move across the clip to scrub the agent editing live.
+                  </p>
+                </div>
+                <span class="try-chip">scrub</span>
+              </div>
+              <div class="scrub" id="scrub">
+                <video
+                  src="./media/agent-editing-live.mp4"
+                  poster="./media/live-poster.webp"
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  width="960"
+                  height="540"
+                  aria-label="Screen recording of the agent editing; move the pointer to scrub"
+                ></video>
+                <span
+                  class="scrub-cursor"
+                  id="scrub-cursor"
+                  aria-hidden="true"
+                ></span>
+                <div class="scrub-hud" aria-hidden="true">
+                  <span class="scrub-time" id="scrub-time">0.0s</span>
+                  <span class="scrub-hint"><i></i> hover to scrub</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="install-block reveal">
+            <div
+              class="install-tabs"
+              role="tablist"
+              aria-label="Install instructions"
+            >
+              <button
+                role="tab"
+                id="tab-windows"
+                aria-controls="panel-windows"
+                aria-selected="true"
+                class="tab is-active"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-windows" />
+                </svg>
+                Windows
+              </button>
+              <button
+                role="tab"
+                id="tab-linux"
+                aria-controls="panel-linux"
+                aria-selected="false"
+                class="tab"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-linux" />
+                </svg>
+                Linux
+              </button>
+              <button
+                role="tab"
+                id="tab-mcp"
+                aria-controls="panel-mcp"
+                aria-selected="false"
+                class="tab"
+                type="button"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-spark" />
+                </svg>
+                MCP client
+              </button>
+              <span class="install-hint"
+                >Run <code>--doctor</code> first to check MLT and FFmpeg
+                discovery.</span
+              >
+            </div>
+
+            <div
+              class="tab-panel"
+              id="panel-windows"
+              role="tabpanel"
+              aria-labelledby="tab-windows"
+            >
+              <p class="tab-note">
+                <strong>1</strong> Download the Windows archive from the
+                downloads section. <strong>2</strong> In PowerShell:
+              </p>
+              <div class="code-block">
+                <div class="code-head" aria-hidden="true">
+                  <span class="code-dots"><i></i><i></i><i></i></span>
+                  PowerShell
+                </div>
+                <pre><code data-code># verify the checksum from the matching .sha256 asset
+Expand-Archive .\kdenlive-mcp-*-windows-x64.zip -DestinationPath .\kdenlive-mcp
+.\kdenlive-mcp\kdenlive-mcp.cmd --doctor
+.\kdenlive-mcp\kdenlive-mcp.cmd --root C:\Videos --client-id my-agent --studio</code></pre>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy-block
+                  aria-label="Copy Windows commands"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-copy" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="tab-panel"
+              id="panel-linux"
+              role="tabpanel"
+              aria-labelledby="tab-linux"
+              hidden
+            >
+              <p class="tab-note">
+                <strong>1</strong> Download the Linux archive from the downloads
+                section. <strong>2</strong> Verify and run:
+              </p>
+              <div class="code-block">
+                <div class="code-head" aria-hidden="true">
+                  <span class="code-dots"><i></i><i></i><i></i></span> bash
+                </div>
+                <pre><code data-code>sha256sum -c kdenlive-mcp-*-linux-x64.tar.gz.sha256
+tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
+./kdenlive-mcp --doctor
+./kdenlive-mcp --root ~/Videos --client-id my-agent --studio</code></pre>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy-block
+                  aria-label="Copy Linux commands"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-copy" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="tab-panel"
+              id="panel-mcp"
+              role="tabpanel"
+              aria-labelledby="tab-mcp"
+              hidden
+            >
+              <p class="tab-note">
+                Add it to an MCP client (Claude Desktop, Cursor, Codex, …):
+              </p>
+              <div class="code-block">
+                <div class="code-head" aria-hidden="true">
+                  <span class="code-dots"><i></i><i></i><i></i></span> mcp.json
+                </div>
+                <pre><code data-code>{
+  "mcpServers": {
+    "kdenlive": {
+      "command": "kdenlive-mcp",
+      "args": ["--root", "/path/to/video-workspace", "--client-id", "my-mcp-client", "--studio"]
+    }
+  }
+}</code></pre>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy-block
+                  aria-label="Copy MCP client configuration"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-copy" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <p class="install-foot">
+              Full options, runtime discovery and removal:
+              <a
+                href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/INSTALL.md"
+                rel="noopener"
+                >INSTALL.md →</a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SAFETY ============ -->
+      <section class="safety" id="safety" aria-labelledby="safety-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">04 · Read-only by construction</p>
+            <h2 id="safety-title">The browser can watch. Only MCP can edit.</h2>
+            <p class="section-lede">
+              The studio token only reads project state and posts chat text. No
+              browser action can mutate a project, approve an edit, or revert a
+              revision.
+            </p>
+          </div>
+
+          <div
+            class="diagram"
+            role="img"
+            aria-label="Diagram: your browser talks to the studio over loopback with a bearer token; GET routes read state and stream events; the only POST route is /api/chat which delivers a message to the agent; the agent edits the project exclusively through revision-checked MCP tools."
+          >
+            <div class="dg-node dg-browser">
+              <span class="dg-tag"
+                ><svg class="icon"><use href="#i-code" /></svg> Browser</span
+              >
+              <strong>Read-only studio</strong>
+              <small>http://127.0.0.1:7600/?token=…</small>
+              <span class="dg-lock"
+                ><svg class="icon"><use href="#i-lock" /></svg> read-only</span
+              >
+            </div>
+            <div class="dg-link">
+              <span class="dg-pill token">Bearer token</span>
+              <span class="dg-arrow"></span>
+              <span class="dg-pill">Host + Origin check</span>
+            </div>
+            <div class="dg-node dg-server">
+              <span class="dg-tag">Studio server</span>
+              <div class="dg-route">
+                <span class="verb get">GET</span> project · previews · events
+              </div>
+              <div class="dg-route">
+                <span class="verb post">POST</span> /api/chat
+                <em>the only one</em>
+              </div>
+              <div class="dg-route blocked">
+                <span class="verb no">×</span> mutate · approve · revert
+              </div>
+            </div>
+            <div class="dg-link">
+              <span class="dg-pill">chat text</span>
+              <span class="dg-arrow"></span>
+              <span class="dg-pill muted">mailbox</span>
+            </div>
+            <div class="dg-node dg-agent">
+              <span class="dg-tag">Agent</span>
+              <strong>MCP tools</strong>
+              <small>studio_wait · studio_say</small>
+            </div>
+            <div class="dg-link">
+              <span class="dg-pill">revision-checked</span>
+              <span class="dg-arrow"></span>
+            </div>
+            <div class="dg-node dg-project">
+              <span class="dg-tag">Project</span>
+              <strong>Versioned state</strong>
+              <small>project.json + checkpoints</small>
+            </div>
+          </div>
+
+          <ul class="safety-points">
+            <li>
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-shield" />
+              </svg>
+              <div>
+                <strong>Loopback only</strong
+                ><span
+                  >HTTP binds to 127.0.0.1. Nothing is exposed to a network or
+                  proxy.</span
+                >
+              </div>
+            </li>
+            <li>
+              <svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg>
+              <div>
+                <strong>Bearer token</strong
+                ><span
+                  >A generated token is printed once with the URL and required
+                  on every route.</span
+                >
+              </div>
+            </li>
+            <li>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+              <div>
+                <strong>Only POST is chat</strong
+                ><span
+                  >Project routes are GET-only. Chat is a mailbox the agent
+                  reads on its next wait.</span
+                >
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============ DOWNLOADS ============ -->
+      <section
+        class="downloads"
+        id="downloads"
+        aria-labelledby="downloads-title"
+      >
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">05 · Download</p>
+            <h2 id="downloads-title">Pick your flavour.</h2>
+            <p class="section-lede">
+              Latest release:
+              <a
+                id="release-link"
+                href="https://github.com/AMMIROSOH/Kdenlive-mcp/releases/latest"
+                rel="noopener"
+                >GitHub Releases</a
+              >
+              <span id="release-meta" class="mono"></span>
+            </p>
+          </div>
+
+          <div class="download-grid" id="download-grid">
+            <article class="dl-card" id="dl-standard">
+              <header class="dl-head">
+                <span class="dl-badge" id="os-badge">Recommended</span>
+                <h3>Needs Kdenlive / MLT installed</h3>
+                <p>
+                  The MCP server and its Node dependencies in one archive. Uses
+                  the Kdenlive, MLT and FFmpeg already on your machine.
+                </p>
+              </header>
+              <div class="dl-engine">
+                <span>Engine</span>
+                <strong>Kdenlive / MLT on your system</strong>
+              </div>
+              <div class="dl-platforms" id="dl-standard-platforms">
+                <p class="dl-fallback">
+                  Loading release assets… see
+                  <a
+                    href="https://github.com/AMMIROSOH/Kdenlive-mcp/releases/latest"
+                    rel="noopener"
+                    >Releases</a
+                  >.
+                </p>
+              </div>
+              <ul class="dl-notes">
+                <li>Windows x64 or Linux x64, Node.js 22+</li>
+                <li>Matched <code>.sha256</code> + Sigstore bundles</li>
+                <li>
+                  Verify with <code>sha256sum -c &lt;file&gt;.sha256</code>
+                </li>
+              </ul>
+              <p class="dl-docs">
+                <a
+                  href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/INSTALL.md"
+                  rel="noopener"
+                  >Install &amp; runtime discovery guide →</a
+                >
+              </p>
+            </article>
+
+            <article class="dl-card dl-card-runtime" id="dl-runtime">
+              <header class="dl-head">
+                <span class="dl-badge subtle" id="runtime-badge"
+                  >Self-contained build</span
+                >
+                <h3>Self-contained runtime</h3>
+                <p>
+                  Bundles <code>melt</code>, <code>ffmpeg</code> and
+                  <code>ffprobe</code> so the server runs without a system
+                  Kdenlive install.
+                </p>
+              </header>
+              <div class="dl-engine">
+                <span>Engine</span>
+                <strong>Bundled melt + ffmpeg + ffprobe</strong>
+              </div>
+              <div class="dl-platforms" id="dl-runtime-platforms">
+                <p class="dl-fallback">
+                  Runtime bundle is in progress — it will appear here as soon as
+                  a release ships it.
+                </p>
+              </div>
+              <ul class="dl-notes">
+                <li>
+                  Bundled <code>melt</code> + <code>ffmpeg</code> +
+                  <code>ffprobe</code>
+                </li>
+                <li>Node.js 22+ · same CLI, same studio, zero system MLT</li>
+                <li>Matched <code>.sha256</code> + Sigstore bundles</li>
+              </ul>
+              <p class="dl-docs">
+                <a
+                  href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/docs/runtime-support.md"
+                  rel="noopener"
+                  >Runtime support →</a
+                >
+              </p>
+            </article>
+          </div>
+
+          <p class="dl-foot">
+            Every asset is attached to the
+            <a
+              id="release-link-2"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/releases/latest"
+              rel="noopener"
+              >latest GitHub release</a
+            >, including SBOMs and licenses.
+          </p>
+        </div>
+      </section>
+
+      <!-- ============ DOCS ============ -->
+      <section class="docs" id="docs" aria-labelledby="docs-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">06 · Docs &amp; releases</p>
+            <h2 id="docs-title">Read the source of truth.</h2>
+          </div>
+          <div class="docs-grid">
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/README.md"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-book" />
+              </svg>
+              <span class="doc-k">Guide</span><strong>README</strong
+              ><span>Overview, quick start and safety model.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/docs/tutorial.md"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-play" />
+              </svg>
+              <span class="doc-k">Walkthrough</span><strong>Tutorial</strong
+              ><span>First project and the read-only studio flow.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/docs/adr/0002-agent-studio-read-only.md"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-shield" />
+              </svg>
+              <span class="doc-k">Architecture</span
+              ><strong>ADR — Read-only studio</strong
+              ><span>Why the browser can never mutate a project.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/CHANGELOG.md"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-clock" />
+              </svg>
+              <span class="doc-k">History</span><strong>CHANGELOG</strong
+              ><span>What shipped in each release.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp/releases/latest"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-tag" />
+              </svg>
+              <span class="doc-k">Builds</span><strong>Latest release</strong
+              ><span>Archives, checksums and SBOMs.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+            <a
+              class="doc-card"
+              href="https://github.com/AMMIROSOH/Kdenlive-mcp"
+              rel="noopener"
+            >
+              <svg class="icon doc-icon" aria-hidden="true">
+                <use href="#i-github" />
+              </svg>
+              <span class="doc-k">Source</span><strong>GitHub</strong
+              ><span>Code, issues and release notes.</span>
+              <svg class="icon doc-arrow" aria-hidden="true">
+                <use href="#i-arrow" />
+              </svg>
+            </a>
+          </div>
+
+          <div class="cta-band reveal">
+            <div class="cta-copy">
+              <p class="kicker">Ready when you are</p>
+              <h3>Your timeline is waiting.</h3>
+              <p>
+                Install once, point your agent at a media folder, and watch the
+                first revision land in the studio.
+              </p>
+            </div>
+            <div class="cta-actions">
+              <div class="install-command" data-copy-group>
+                <span class="prompt" aria-hidden="true">$</span>
+                <code
+                  >kdenlive-mcp --root /path/to/videos --client-id my-agent
+                  --studio</code
+                >
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy="kdenlive-mcp --root /path/to/videos --client-id my-agent --studio"
+                  aria-label="Copy studio start command"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-copy" />
+                  </svg>
+                </button>
+              </div>
+              <div class="cta-buttons">
+                <a class="btn btn-primary" href="#downloads"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#i-download" />
+                  </svg>
+                  Download</a
+                >
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/AMMIROSOH/Kdenlive-mcp"
+                  rel="noopener"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="#i-github" />
+                  </svg>
+                  Star on GitHub</a
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FILM ============ -->
+      <section class="film" id="film" aria-labelledby="film-title">
+        <div class="wrap">
+          <div class="film-card reveal">
+            <div class="film-copy">
+              <p class="kicker">The film</p>
+              <h2 id="film-title">
+                Above the Horizon, edited live by an agent.
+              </h2>
+              <p>
+                The full showcase on YouTube: an agent builds an orbital short
+                in the read-only studio, one revision-checked MCP call at a
+                time. Premieres tonight.
+              </p>
+              <div class="film-actions">
+                <a
+                  class="btn btn-primary"
+                  href="https://youtu.be/GXlKBBOG0i4"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-play" />
+                  </svg>
+                  Watch on YouTube
+                </a>
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/AMMIROSOH/Kdenlive-mcp"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-github" />
+                  </svg>
+                  Star the repo
+                </a>
+              </div>
+              <p class="film-note">
+                <span class="live-dot" aria-hidden="true"></span> Scheduled
+                premiere tonight · the player loads when you press play
+              </p>
+            </div>
+            <div class="film-player">
+              <button
+                type="button"
+                class="film-facade"
+                id="film-facade"
+                data-youtube="GXlKBBOG0i4"
+                aria-label="Play the Kdenlive MCP film on YouTube"
+              >
+                <img
+                  src="./og.jpg"
+                  alt="Kdenlive MCP Studio with the Above the Horizon edit open"
+                  width="1200"
+                  height="630"
+                  loading="lazy"
+                />
+                <span class="film-shade" aria-hidden="true"></span>
+                <span class="film-play" aria-hidden="true"
+                  ><svg class="icon"><use href="#i-play" /></svg
+                ></span>
+                <span class="film-tag" aria-hidden="true"
+                  >Premieres tonight</span
+                >
+                <span class="film-yt" aria-hidden="true">YouTube</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="Kdenlive MCP home">
+            <svg class="brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+              <rect
+                x="2"
+                y="2"
+                width="20"
+                height="20"
+                rx="5"
+                fill="#141618"
+                stroke="#3daee9"
+                stroke-width="1.6"
+              />
+              <path
+                d="M7 7v10M7 12h3.5L14 7M10.5 12 14 17"
+                stroke="#3daee9"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                fill="none"
+              />
+              <circle cx="17.5" cy="8.5" r="1.6" fill="#27ae60" />
+            </svg>
+            <span class="brand-name"
+              >Kdenlive <span class="brand-sub">MCP</span></span
+            >
+          </a>
+          <span
+            >Local-first video editing through the Model Context Protocol.</span
+          >
+        </div>
+        <div class="footer-links">
+          <a
+            href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/LICENSE"
+            rel="noopener"
+            >Apache-2.0 licence</a
+          >
+          <a
+            href="https://github.com/AMMIROSOH/Kdenlive-mcp/blob/main/THIRD_PARTY_NOTICES.md"
+            rel="noopener"
+            >Third-party notices</a
+          >
+          <a href="https://github.com/AMMIROSOH/Kdenlive-mcp" rel="noopener"
+            >GitHub</a
+          >
+        </div>
+      </div>
+      <div class="wrap footer-base">
+        <span
+          >Colours from Kdenlive's Breeze Dark scheme · #202326 window, #3daee9
+          highlight</span
+        >
+        <span>© Kdenlive MCP contributors</span>
+      </div>
+    </footer>
+
+    <dialog
+      class="tour-dialog"
+      id="tour-dialog"
+      aria-label="57 second feature tour"
+    >
+      <div class="tour-head">
+        <strong>Feature tour · 57 s</strong>
+        <button
+          type="button"
+          class="tour-close"
+          data-tour-close
+          aria-label="Close feature tour"
+        >
+          ✕
+        </button>
+      </div>
+      <video
+        id="tour-video"
+        src="./media/studio-feature-showcase.mp4"
+        controls
+        playsinline
+        preload="none"
+        width="1280"
+        height="720"
+        poster="./media/hero-studio-2000.webp"
+      ></video>
+    </dialog>
+
+    <dialog
+      class="tour-dialog lightbox"
+      id="lightbox"
+      aria-label="Studio screenshot"
+    >
+      <div class="tour-head">
+        <strong id="lightbox-caption">Studio capture</strong>
+        <button
+          type="button"
+          class="tour-close"
+          data-lightbox-close
+          aria-label="Close image"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="lightbox-body"><img id="lightbox-img" alt="" /></div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
