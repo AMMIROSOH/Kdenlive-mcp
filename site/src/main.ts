@@ -562,6 +562,25 @@ function initChrome() {
 }
 initChrome();
 
+/* ---------------- YouTube film facade ---------------- */
+function initFilm() {
+  const facade = document.getElementById('film-facade');
+  if (!facade) return;
+  facade.addEventListener('click', () => {
+    const id = facade.dataset.youtube;
+    if (!id) return;
+    const iframe = document.createElement('iframe');
+    iframe.className = 'film-iframe';
+    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+    iframe.title = 'Kdenlive MCP — Above the Horizon film';
+    iframe.allow =
+      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allowFullscreen = true;
+    facade.replaceWith(iframe);
+  });
+}
+initFilm();
+
 /* ---------------- Downloads & release data ---------------- */
 type OS = 'windows' | 'linux' | 'mac' | 'other';
 
@@ -630,7 +649,7 @@ function renderRows(
         'p',
         'dl-fallback',
         isRuntime
-          ? 'The self-contained runtime bundle is in progress — it will appear here as soon as a release ships it.'
+          ? 'This release does not include a runtime bundle — check the releases page.'
           : 'No downloadable assets found for this release yet. Check the releases page.',
       ),
     );
@@ -739,11 +758,19 @@ function renderDownloads() {
   const runtimeContainer = document.getElementById('dl-runtime-platforms');
   const standardCard = document.getElementById('dl-standard');
   const osBadge = document.getElementById('os-badge');
+  const runtimeBadge = document.getElementById('runtime-badge');
 
   if (standardContainer)
     renderRows(standardContainer, sortByOS(standard), assets, os);
   if (runtimeContainer)
     renderRows(runtimeContainer, sortByOS(runtime), assets, os, true);
+
+  if (runtimeBadge) {
+    runtimeBadge.textContent =
+      runtime.length > 0
+        ? 'Available · self-contained'
+        : 'Runtime bundle in progress';
+  }
 
   const hasOSAsset = (list: ReleaseAsset[]) =>
     list.some((a) =>

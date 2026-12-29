@@ -1,68 +1,98 @@
 {
-  "tag": "kdenlive-mcp-v1.3.0",
-  "name": "kdenlive-mcp: v1.3.0",
-  "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/tag/kdenlive-mcp-v1.3.0",
-  "publishedAt": "2026-12-28T17:19:53Z",
+  "tag": "kdenlive-mcp-v1.4.0",
+  "name": "kdenlive-mcp: v1.4.0",
+  "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/tag/kdenlive-mcp-v1.4.0",
+  "publishedAt": "2026-12-29T09:06:02Z",
   "assets": [
     {
       "name": "bom.cdx.json",
-      "size": 2201,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/bom.cdx.json"
+      "size": 28238,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/bom.cdx.json"
     },
     {
       "name": "bom.cdx.json.sigstore.json",
-      "size": 8621,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/bom.cdx.json.sigstore.json"
+      "size": 8601,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/bom.cdx.json.sigstore.json"
     },
     {
       "name": "bom.spdx.json",
-      "size": 5762,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/bom.spdx.json"
+      "size": 24576,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/bom.spdx.json"
     },
     {
       "name": "bom.spdx.json.sigstore.json",
       "size": 8621,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/bom.spdx.json.sigstore.json"
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/bom.spdx.json.sigstore.json"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-linux-x64.tar.gz",
-      "size": 4183659,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-linux-x64.tar.gz"
+      "name": "kdenlive-mcp-1.4.0-linux-x64.tar.gz",
+      "size": 4224342,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-linux-x64.tar.gz"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-linux-x64.tar.gz.sha256",
+      "name": "kdenlive-mcp-1.4.0-linux-x64.tar.gz.sha256",
       "size": 102,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-linux-x64.tar.gz.sha256"
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-linux-x64.tar.gz.sha256"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-linux-x64.tar.gz.sigstore.json",
+      "name": "kdenlive-mcp-1.4.0-linux-x64.tar.gz.sigstore.json",
       "size": 8621,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-linux-x64.tar.gz.sigstore.json"
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-linux-x64.tar.gz.sigstore.json"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-windows-x64.zip",
-      "size": 6341329,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-windows-x64.zip"
+      "name": "kdenlive-mcp-1.4.0-windows-x64.zip",
+      "size": 5910630,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-windows-x64.zip"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-windows-x64.zip.sha256",
+      "name": "kdenlive-mcp-1.4.0-windows-x64.zip.sha256",
       "size": 101,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-windows-x64.zip.sha256"
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-windows-x64.zip.sha256"
     },
     {
-      "name": "kdenlive-mcp-1.3.0-windows-x64.zip.sigstore.json",
+      "name": "kdenlive-mcp-1.4.0-windows-x64.zip.sigstore.json",
       "size": 8621,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/kdenlive-mcp-1.3.0-windows-x64.zip.sigstore.json"
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-1.4.0-windows-x64.zip.sigstore.json"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz",
+      "size": 119717740,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz.sha256",
+      "size": 110,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz.sha256"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz.sigstore.json",
+      "size": 8621,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-linux-x64.tar.gz.sigstore.json"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-windows-x64.zip",
+      "size": 138680256,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-windows-x64.zip"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-windows-x64.zip.sha256",
+      "size": 109,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-windows-x64.zip.sha256"
+    },
+    {
+      "name": "kdenlive-mcp-runtime-1.4.0-windows-x64.zip.sigstore.json",
+      "size": 8601,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/kdenlive-mcp-runtime-1.4.0-windows-x64.zip.sigstore.json"
     },
     {
       "name": "node-production-licenses.json",
-      "size": 17373,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/node-production-licenses.json"
+      "size": 17401,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/node-production-licenses.json"
     },
     {
       "name": "node-production-licenses.md",
-      "size": 2952,
-      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.3.0/node-production-licenses.md"
+      "size": 2964,
+      "url": "https://github.com/AMMIROSOH/Kdenlive-mcp/releases/download/kdenlive-mcp-v1.4.0/node-production-licenses.md"
     }
   ]
 }

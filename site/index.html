@@ -251,6 +251,7 @@
         <a href="#safety" data-nav="safety">Safety</a>
         <a href="#downloads" data-nav="downloads">Download</a>
         <a href="#docs" data-nav="docs">Docs</a>
+        <a href="#film" data-nav="film">Film</a>
       </nav>
       <a
         class="btn btn-ghost btn-sm header-cta"
@@ -1735,7 +1736,9 @@ tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
 
             <article class="dl-card dl-card-runtime" id="dl-runtime">
               <header class="dl-head">
-                <span class="dl-badge subtle">Runtime bundle</span>
+                <span class="dl-badge subtle" id="runtime-badge"
+                  >Self-contained build</span
+                >
                 <h3>Self-contained runtime</h3>
                 <p>
                   Bundles <code>melt</code>, <code>ffmpeg</code> and
@@ -1754,8 +1757,12 @@ tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
                 </p>
               </div>
               <ul class="dl-notes">
-                <li>Pruned per-platform runtime assets</li>
-                <li>Same CLI, same studio, zero system MLT</li>
+                <li>
+                  Bundled <code>melt</code> + <code>ffmpeg</code> +
+                  <code>ffprobe</code>
+                </li>
+                <li>Node.js 22+ · same CLI, same studio, zero system MLT</li>
+                <li>Matched <code>.sha256</code> + Sigstore bundles</li>
               </ul>
               <p class="dl-docs">
                 <a
@@ -1918,6 +1925,78 @@ tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
                   Star on GitHub</a
                 >
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FILM ============ -->
+      <section class="film" id="film" aria-labelledby="film-title">
+        <div class="wrap">
+          <div class="film-card reveal">
+            <div class="film-copy">
+              <p class="kicker">The film</p>
+              <h2 id="film-title">
+                Above the Horizon, edited live by an agent.
+              </h2>
+              <p>
+                The full showcase on YouTube: an agent builds an orbital short
+                in the read-only studio, one revision-checked MCP call at a
+                time. Premieres tonight.
+              </p>
+              <div class="film-actions">
+                <a
+                  class="btn btn-primary"
+                  href="https://youtu.be/GXlKBBOG0i4"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-play" />
+                  </svg>
+                  Watch on YouTube
+                </a>
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/AMMIROSOH/Kdenlive-mcp"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-github" />
+                  </svg>
+                  Star the repo
+                </a>
+              </div>
+              <p class="film-note">
+                <span class="live-dot" aria-hidden="true"></span> Scheduled
+                premiere tonight · the player loads when you press play
+              </p>
+            </div>
+            <div class="film-player">
+              <button
+                type="button"
+                class="film-facade"
+                id="film-facade"
+                data-youtube="GXlKBBOG0i4"
+                aria-label="Play the Kdenlive MCP film on YouTube"
+              >
+                <img
+                  src="./og.jpg"
+                  alt="Kdenlive MCP Studio with the Above the Horizon edit open"
+                  width="1200"
+                  height="630"
+                  loading="lazy"
+                />
+                <span class="film-shade" aria-hidden="true"></span>
+                <span class="film-play" aria-hidden="true"
+                  ><svg class="icon"><use href="#i-play" /></svg
+                ></span>
+                <span class="film-tag" aria-hidden="true"
+                  >Premieres tonight</span
+                >
+                <span class="film-yt" aria-hidden="true">YouTube</span>
+              </button>
             </div>
           </div>
         </div>
