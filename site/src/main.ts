@@ -140,6 +140,10 @@ function initWatch() {
   const playhead = document.getElementById('wt-playhead');
   const rev = document.getElementById('watch-rev');
   const feedCount = document.getElementById('watch-feed-count');
+  const steps = Array.from(
+    scroller.querySelectorAll<HTMLElement>('#watch-steps li'),
+  );
+  const hint = document.getElementById('watch-hint');
   const feedThresholds = [0.08, 0.24, 0.42, 0.58, 0.76];
   const stillThresholds = [0.1, 0.24, 0.42, 0.62, 0.8];
   const revs = ['rev 0', 'rev 4', 'rev 5', 'rev 6', 'rev 7', 'rev 32'];
@@ -182,6 +186,15 @@ function initWatch() {
     });
     if (feedCount)
       feedCount.textContent = `${feedOn} gesture${feedOn === 1 ? '' : 's'}`;
+    steps.forEach((step, index) => {
+      step.classList.toggle('is-done', index < feedOn && feedOn < 5);
+      step.classList.toggle(
+        'is-active',
+        index === Math.min(feedOn, steps.length - 1) && feedOn < 5,
+      );
+      if (feedOn >= 5) step.classList.add('is-done');
+    });
+    hint?.classList.toggle('is-hidden', p > 0.04);
 
     let stillIndex = 0;
     stillThresholds.forEach((t, i) => {
@@ -217,6 +230,11 @@ function initWatch() {
     if (playhead) playhead.style.setProperty('--p', '1');
     if (feedCount) feedCount.textContent = `${feedItems.length} gestures`;
     if (rev) rev.textContent = 'rev 32';
+    steps.forEach((step) => {
+      step.classList.remove('is-active');
+      step.classList.add('is-done');
+    });
+    hint?.classList.add('is-hidden');
   };
 
   if (reduceMotion.matches || isStacked()) {
@@ -328,7 +346,10 @@ function initCompare() {
     range.value = String(pos);
     compare.style.setProperty('--pos', `${pos}%`);
   };
-  range.addEventListener('input', () => set(Number(range.value)));
+  range.addEventListener('input', () => {
+    set(Number(range.value));
+    compare.classList.remove('is-pristine');
+  });
   set(Number(range.value));
 }
 initCompare();
@@ -339,6 +360,7 @@ function initScrub() {
   if (!scrub) return;
   const video = scrub.querySelector('video');
   const timeLabel = document.getElementById('scrub-time');
+  const cursor = document.getElementById('scrub-cursor');
   if (!video) return;
   let duration =
     Number.isFinite(video.duration) && video.duration > 0
@@ -369,14 +391,20 @@ function initScrub() {
     const ratio = clamp((clientX - rect.left) / rect.width);
     video.pause();
     video.currentTime = ratio * duration;
+    if (cursor) cursor.style.left = `${ratio * 100}%`;
+    scrub.classList.add('is-active');
     showTime();
   };
   scrub.addEventListener('pointermove', (event) => scrubTo(event.clientX));
+  scrub.addEventListener('pointerenter', (event) => scrubTo(event.clientX));
   scrub.addEventListener('pointerdown', (event) => {
     scrub.setPointerCapture?.(event.pointerId);
     scrubTo(event.clientX);
   });
-  scrub.addEventListener('pointerleave', () => playIfIdle());
+  scrub.addEventListener('pointerleave', () => {
+    scrub.classList.remove('is-active');
+    playIfIdle();
+  });
   scrub.addEventListener('pointerup', () => playIfIdle());
 }
 initScrub();
@@ -423,6 +451,75 @@ function initTabs() {
   activate(tabs[0]);
 }
 initTabs();
+
+/* ---------------- Scroll progress, active nav, hero tilt ---------------- */
+function initChrome() {
+  const bar = document.getElementById('scroll-bar');
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const p = max > 0 ? clamp(window.scrollY / max) : 0;
+    if (bar) bar.style.transform = `scaleX(${p})`;
+  };
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+
+  const navLinks = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>('.site-nav a[data-nav]'),
+  );
+  const sections = navLinks
+    .map((link) => document.getElementById(link.dataset.nav ?? ''))
+    .filter((section): section is HTMLElement => Boolean(section));
+  if (sections.length > 0 && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          navLinks.forEach((link) =>
+            link.classList.toggle(
+              'is-active',
+              link.dataset.nav === entry.target.id,
+            ),
+          );
+        });
+        const current = entries.find((entry) => entry.isIntersecting);
+        if (current) {
+          navLinks.forEach((link) =>
+            link.classList.toggle(
+              'is-active',
+              link.dataset.nav === current.target.id,
+            ),
+          );
+        }
+      },
+      { rootMargin: '-40% 0px -55% 0px', threshold: 0 },
+    );
+    sections.forEach((section) => observer.observe(section));
+  }
+
+  const stage = document.querySelector<HTMLElement>('.hero-stage');
+  const win = document.querySelector<HTMLElement>('.hero-window');
+  if (stage && win && !reduceMotion.matches) {
+    stage.addEventListener('pointermove', (event) => {
+      if (reduceMotion.matches) return;
+      const rect = stage.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      win.style.transform = `rotateX(${(-y * 2.4).toFixed(2)}deg) rotateY(${(x * 2.8).toFixed(2)}deg)`;
+    });
+    stage.addEventListener('pointerleave', () => {
+      win.style.transform = '';
+    });
+  }
+}
+initChrome();
 
 /* ---------------- Downloads & release data ---------------- */
 type OS = 'windows' | 'linux' | 'mac' | 'other';
