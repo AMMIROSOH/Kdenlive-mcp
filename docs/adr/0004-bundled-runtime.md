@@ -20,8 +20,9 @@ the runtime must be pruned so the application archive stays small.
 Ship a separate `runtime/` archive per platform alongside the small application
 archive:
 
-- `kdenlive-mcp-runtime-<version>-windows-x64.zip` (pruned Kdenlive 26.12 / MLT
-  7.43.0 tree)
+- `kdenlive-mcp-runtime-<version>-windows-x64.zip` (genuine ZIP from a pruned
+  Kdenlive 26.12.0 / MLT 7.43.0 tree plus pinned FFmpeg-Builds GPL FFmpeg, no
+  `--enable-nonfree`)
 - `kdenlive-mcp-runtime-<version>-linux-x64.tar.gz` (Ubuntu 24.04 distribution
   MLT 7.22.0 / FFmpeg 6.1.1 tree with `$ORIGIN` rpaths)
 
@@ -30,10 +31,12 @@ MLT modules, shared `share/mlt` data, required Qt plugins, and the transitive
 library closure; it verifies the manifest's MLT services and FFmpeg
 encoders/filters before producing the archive.
 
-Discovery order becomes: bundled `runtime/` folder, then
+Discovery order becomes: bundled `runtime/` folder anchored to the installed
+application root (never the working directory), then
 `MELT_PATH`/`FFMPEG_PATH`/`FFPROBE_PATH`, then `KDENLIVE_ROOT`/`MLT_ROOT`, then
-standard install locations, then `PATH`. `--doctor` reports the source for each
-executable and passes on a valid bundle.
+standard install locations, then `PATH`. `KDENLIVE_MCP_RUNTIME=<path>` selects an
+explicit bundle and `KDENLIVE_MCP_RUNTIME=host` disables bundled lookup.
+`--doctor` reports the source for each executable and passes on a valid bundle.
 
 Release workflows build the runtime archive in the same matrix job as the app
 archive, publish matching SHA-256 files, and include the runtime archive in the
@@ -45,20 +48,22 @@ checks its SHA-256 before extraction.
 
 MLT remains LGPL-2.1-or-later and is dynamically loaded as modules. Qt remains
 dynamically linked with relink rights; the runtime archive ships Qt notices and
-source links. FFmpeg is invoked out of process and is shipped with its exact
-configure flags in `PROVENANCE.json`: the Windows Kdenlive build is
-`--enable-gpl --enable-version3 --enable-nonfree` (flagged for legal review),
-and the Linux build is the Ubuntu distribution build. `THIRD_PARTY_NOTICES.md`,
-`config/runtime-manifest.json`, and generated SBOMs record the components and
-source offer links.
+source links. FFmpeg is invoked out of process and rejected if built with
+`--enable-nonfree`: Windows uses a pinned FFmpeg-Builds GPL build
+(`config/windows-ffmpeg.json`) with `--enable-gpl --enable-version3` and no
+nonfree flag, and Linux uses the Ubuntu distribution GPL build. Every bundled
+library and package is mapped in `PROVENANCE.json`, `LICENSES.md`, `licenses/`,
+and per-archive SBOMs; `THIRD_PARTY_NOTICES.md`, `config/runtime-manifest.json`,
+and the root SBOM carry the component inventory.
 
 ## Consequences
 
 - Users can run the MCP server from a release archive with no Kdenlive install.
 - Release jobs grow in size and time; runtime assets are separate from the app
   archive.
-- The Windows FFmpeg `--enable-nonfree` flag is a release blocker pending legal
-  review; the packaging script warns and records it.
+- Runtime archives are large (Windows about 274 MiB raw / 112 MiB ZIP, Linux
+  about 272 MiB raw / 111 MiB tar.gz); the Windows ZIP uses real DEFLATE
+  compression.
 - Host-install discovery and overrides remain intact for users who prefer their
   own Kdenlive or distribution runtime.
 

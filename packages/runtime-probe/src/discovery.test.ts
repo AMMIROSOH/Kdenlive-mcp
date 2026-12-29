@@ -85,6 +85,27 @@ describe('bundled runtime discovery', () => {
     );
   });
 
+  it('never searches the working directory for bundled executables', async () => {
+    const root = await createBundle();
+    const previous = process.cwd();
+    try {
+      process.chdir(root);
+      expect(findBundledRuntime({ env: {} })).toBeNull();
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
+  it('allows explicitly selecting the host runtime over a bundle', async () => {
+    const root = await createBundle();
+    expect(
+      findBundledRuntime({
+        env: { KDENLIVE_MCP_RUNTIME: 'host' },
+        startDirectories: [root],
+      }),
+    ).toBeNull();
+  });
+
   it('keeps environment overrides when no bundle is present', async () => {
     const empty = await mkdtemp(join(tmpdir(), 'kdenlive-mcp-nobundle-'));
     roots.push(empty);

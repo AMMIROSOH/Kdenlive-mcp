@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "windows": [
+    {
+      "match": "^Qt6.*\\.dll$",
+      "name": "Qt 6",
+      "license": "LGPL-3.0-only",
+      "source": "https://www.qt.io/"
+    },
+    {
+      "match": "^libmlt.*\\.dll$",
+      "name": "MLT",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://www.mltframework.org/"
+    },
+    {
+      "match": "^(?:avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale)-.*\\.dll$",
+      "name": "FFmpeg",
+      "license": "@FFMPEG@",
+      "source": "https://ffmpeg.org/"
+    },
+    {
+      "match": "^SDL2\\.dll$",
+      "name": "SDL2",
+      "license": "Zlib",
+      "source": "https://www.libsdl.org/"
+    },
+    {
+      "match": "^iconv\\.dll$",
+      "name": "GNU libiconv",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://www.gnu.org/software/libiconv/"
+    },
+    {
+      "match": "^icu.*\\.dll$",
+      "name": "ICU",
+      "license": "Unicode-3.0",
+      "source": "https://icu.unicode.org/"
+    },
+    {
+      "match": "^libSvtAv1Enc\\.dll$",
+      "name": "SVT-AV1",
+      "license": "BSD-3-Clause",
+      "source": "https://gitlab.com/AOMediaCodec/SVT-AV1"
+    },
+    {
+      "match": "^libaom\\.dll$",
+      "name": "libaom",
+      "license": "BSD-2-Clause",
+      "source": "https://aomedia.googlesource.com/aom/"
+    },
+    {
+      "match": "^libass-.*\\.dll$",
+      "name": "libass",
+      "license": "ISC",
+      "source": "https://github.com/libass/libass"
+    },
+    {
+      "match": "^libb2-.*\\.dll$",
+      "name": "libb2 (BLAKE2)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/BLAKE2/libb2"
+    },
+    {
+      "match": "^libbz2\\.dll$",
+      "name": "bzip2",
+      "license": "bzip2-1.0.6",
+      "source": "https://sourceware.org/bzip2/"
+    },
+    {
+      "match": "^libcrypto-.*\\.dll$|^libssl-.*\\.dll$",
+      "name": "OpenSSL",
+      "license": "Apache-2.0",
+      "source": "https://www.openssl.org/"
+    },
+    {
+      "match": "^libdav1d\\.dll$",
+      "name": "dav1d",
+      "license": "BSD-2-Clause",
+      "source": "https://code.videolan.org/videolan/dav1d"
+    },
+    {
+      "match": "^libdl\\.dll$",
+      "name": "MinGW-w64 runtime",
+      "license": "ZPL-2.1",
+      "source": "https://www.mingw-w64.org/"
+    },
+    {
+      "match": "^libebur128\\.dll$",
+      "name": "libebur128",
+      "license": "MIT",
+      "source": "https://github.com/jiixyj/libebur128"
+    },
+    {
+      "match": "^libfftw3\\.dll$",
+      "name": "FFTW",
+      "license": "GPL-2.0-or-later",
+      "source": "https://fftw.org/"
+    },
+    {
+      "match": "^libfreetype-.*\\.dll$",
+      "name": "FreeType",
+      "license": "FTL OR GPL-2.0-or-later",
+      "source": "https://freetype.org/"
+    },
+    {
+      "match": "^libfribidi-.*\\.dll$",
+      "name": "FriBidi",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/fribidi/fribidi"
+    },
+    {
+      "match": "^lib(gcc_s_seh-1|stdc\\+\\+-6|gomp-1|winpthread-1)\\.dll$",
+      "name": "GCC runtime",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "source": "https://gcc.gnu.org/"
+    },
+    {
+      "match": "^libharfbuzz-.*\\.dll$",
+      "name": "HarfBuzz",
+      "license": "MIT",
+      "source": "https://harfbuzz.github.io/"
+    },
+    {
+      "match": "^libjpeg-.*\\.dll$",
+      "name": "libjpeg-turbo",
+      "license": "BSD-3-Clause OR IJG",
+      "source": "https://libjpeg-turbo.org/"
+    },
+    {
+      "match": "^liblzma\\.dll$",
+      "name": "XZ Utils",
+      "license": "0BSD",
+      "source": "https://tukaani.org/xz/"
+    },
+    {
+      "match": "^libmp3lame-.*\\.dll$",
+      "name": "LAME",
+      "license": "LGPL-2.0-or-later",
+      "source": "https://lame.sourceforge.io/"
+    },
+    {
+      "match": "^libogg\\.dll$",
+      "name": "libogg",
+      "license": "BSD-3-Clause",
+      "source": "https://xiph.org/ogg/"
+    },
+    {
+      "match": "^libopus\\.dll$",
+      "name": "Opus",
+      "license": "BSD-3-Clause",
+      "source": "https://opus-codec.org/"
+    },
+    {
+      "match": "^libpcre2-.*\\.dll$",
+      "name": "PCRE2",
+      "license": "BSD-3-Clause",
+      "source": "https://www.pcre.org/"
+    },
+    {
+      "match": "^libpng16\\.dll$",
+      "name": "libpng",
+      "license": "libpng-2.0",
+      "source": "https://www.libpng.org/pub/png/"
+    },
+    {
+      "match": "^libsharpyuv\\.dll$|^libwebp.*\\.dll$",
+      "name": "libwebp",
+      "license": "BSD-3-Clause",
+      "source": "https://developers.google.com/speed/webp/"
+    },
+    {
+      "match": "^libvorbis\\.dll$",
+      "name": "libvorbis",
+      "license": "BSD-3-Clause",
+      "source": "https://xiph.org/vorbis/"
+    },
+    {
+      "match": "^libvpl\\.dll$",
+      "name": "Intel oneVPL",
+      "license": "MIT",
+      "source": "https://github.com/intel/libvpl"
+    },
+    {
+      "match": "^libx264-.*\\.dll$",
+      "name": "x264",
+      "license": "GPL-2.0-or-later",
+      "source": "https://www.videolan.org/developers/x264.html"
+    },
+    {
+      "match": "^libx265\\.dll$",
+      "name": "x265",
+      "license": "GPL-2.0-or-later",
+      "source": "https://www.videolan.org/developers/x265.html"
+    },
+    {
+      "match": "^libxml2\\.dll$",
+      "name": "libxml2",
+      "license": "MIT",
+      "source": "https://gitlab.gnome.org/GNOME/libxml2"
+    },
+    {
+      "match": "^libzimg-.*\\.dll$",
+      "name": "zimg",
+      "license": "WTFPL",
+      "source": "https://github.com/sekrit-twc/zimg"
+    },
+    {
+      "match": "^libzstd\\.dll$",
+      "name": "Zstandard",
+      "license": "BSD-3-Clause OR GPL-2.0-only",
+      "source": "https://github.com/facebook/zstd"
+    },
+    {
+      "match": "^zlib1\\.dll$",
+      "name": "zlib",
+      "license": "Zlib",
+      "source": "https://zlib.net/"
+    },
+    {
+      "match": "^melt\\.exe$",
+      "name": "MLT",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://www.mltframework.org/"
+    },
+    {
+      "match": "^ffmpeg\\.exe$|^ffprobe\\.exe$",
+      "name": "FFmpeg",
+      "license": "@FFMPEG@",
+      "source": "https://ffmpeg.org/"
+    }
+  ]
+}

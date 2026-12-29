@@ -56,21 +56,33 @@ jobs:
           if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
             choco install ffmpeg --no-progress -y
           }
+      - name: Fetch pinned redistributable FFmpeg
+        run: node scripts/fetch-windows-ffmpeg.mjs --output artifacts/vendor/ffmpeg-win64
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm docs:check
       - run: pnpm sbom -- --output artifacts/release/sbom
       - run: pnpm licenses:report -- --output artifacts/release/licenses
       - run: pnpm package:release -- --platform ${{ matrix.platform }} --output artifacts/release
-      - run: pnpm bundle:runtime -- --platform ${{ matrix.platform }} --output artifacts/release
+      - name: Bundle runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            pnpm bundle:runtime -- --platform windows --output artifacts/release --ffmpeg-dir artifacts/vendor/ffmpeg-win64
+          else
+            pnpm bundle:runtime -- --platform linux --output artifacts/release
+          fi
       - name: Test bundled runtime
         shell: bash
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
+          extension="tar.gz"
+          if [ "${{ matrix.platform }}" = "windows" ]; then extension="zip"; fi
           node scripts/test-runtime-bundle.mjs \
             --app "artifacts/release/kdenlive-mcp-${version}-${{ matrix.platform }}-x64" \
-            --runtime "artifacts/release/kdenlive-mcp-runtime-${version}-${{ matrix.platform }}-x64-stage"
+            --archive "artifacts/release/kdenlive-mcp-runtime-${version}-${{ matrix.platform }}-x64.${extension}"
       - name: Test Linux bundle in bare Node image
         if: matrix.platform == 'linux'
         shell: bash
@@ -78,11 +90,11 @@ jobs:
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
           docker run --rm \
-            -v "$PWD/artifacts/release/kdenlive-mcp-runtime-${version}-linux-x64-stage:/runtime:ro" \
+            -v "$PWD/artifacts/release/kdenlive-mcp-runtime-${version}-linux-x64.tar.gz:/runtime.tar.gz:ro" \
             -v "$PWD/artifacts/release/kdenlive-mcp-${version}-linux-x64:/app:ro" \
-            -v "$PWD/scripts/test-runtime-bundle.mjs:/test-runtime-bundle.mjs:ro" \
+            -v "$PWD/scripts:/scripts:ro" \
             node:22-trixie-slim \
-            node /test-runtime-bundle.mjs --app /app --runtime /runtime
+            node /scripts/test-runtime-bundle.mjs --app /app --archive /runtime.tar.gz
       - uses: sigstore/cosign-installer@v3
       - shell: bash
         run: |

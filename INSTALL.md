@@ -73,14 +73,16 @@ beside `app/`. Alternatively, from the application directory:
 ./kdenlive-mcp runtime install
 ```
 
-The command downloads the pinned runtime asset, verifies its published SHA-256,
-and extracts it into `runtime/`.
+The command downloads the runtime asset from the matching `kdenlive-mcp-v<version>`
+release, verifies its published SHA-256, and atomically installs it into
+`runtime/`. Pass `--dest <dir>` to target another folder and `--verify-sigstore`
+to also verify the Sigstore bundle with `cosign`.
 
 ## Runtime discovery
 
 No Kdenlive path is normally required. Discovery checks, in order:
 
-1. A bundled `runtime/` folder beside the application or in the release layout.
+1. A bundled `runtime/` folder anchored to the application root (or `KDENLIVE_MCP_RUNTIME=<path>`; set `KDENLIVE_MCP_RUNTIME=host` to force host discovery).
 2. `MELT_PATH`, `FFMPEG_PATH`, and `FFPROBE_PATH` as an executable file or a containing directory.
 3. `KDENLIVE_ROOT` and `MLT_ROOT`.
 4. Standard Windows system and per-user Kdenlive directories.

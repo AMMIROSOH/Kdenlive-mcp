@@ -37,7 +37,7 @@
     "showwavespic"
   ],
   "discoveryOrder": [
-    "bundled runtime/ folder beside the application or in the release layout",
+    "bundled runtime/ folder beside the application installation root (or KDENLIVE_MCP_RUNTIME=<path>; KDENLIVE_MCP_RUNTIME=host disables bundled lookup)",
     "FFMPEG_PATH/FFPROBE_PATH/MELT_PATH",
     "KDENLIVE_ROOT/MLT_ROOT",
     "standard Kdenlive installation directories",
@@ -49,9 +49,10 @@
     "layout": "runtime/",
     "platforms": ["windows-x64", "linux-x64"],
     "windows": {
-      "source": "Kdenlive 26.12 package",
+      "source": "Kdenlive 26.12.0 package (MLT 7.43.0 and Qt 6) + pinned FFmpeg-Builds GPL shared build",
       "mlt": "7.43.0",
-      "ffmpeg": "9.1",
+      "ffmpeg": "n9.1-68-g08fe207199",
+      "ffmpegArchive": "config/windows-ffmpeg.json",
       "qt": "Qt 6 (dynamic)",
       "modules": ["core", "avformat", "qt6", "xml", "plus"]
     },
@@ -71,21 +72,31 @@
       },
       {
         "name": "Qt",
-        "license": "LGPL-3.0-only",
+        "license": "LGPL-3.0-only (Windows Qt6) / LGPL-3.0-only (Linux Qt5)",
         "distribution": "dynamic linking with relink rights",
         "source": "https://www.qt.io/"
       },
       {
         "name": "FFmpeg",
-        "license": "GPL-3.0-or-later for the Kdenlive Windows build (includes --enable-nonfree); GPL-2.0-or-later for Ubuntu 24.04 distribution build",
+        "license": "GPL-3.0-or-later (redistributable Linux and Windows builds; --enable-nonfree rejected)",
         "distribution": "separate executables and shared libraries",
         "source": "https://ffmpeg.org/",
-        "legalReviewNote": "The Kdenlive Windows FFmpeg build was configured with --enable-gpl, --enable-version3, and --enable-nonfree. Legal review is required before redistribution; see THIRD_PARTY_NOTICES.md."
+        "windowsBuildSource": "https://github.com/FFmpeg-Builds/FFmpeg-Builds"
       }
     ],
-    "provenanceFile": "runtime/PROVENANCE.json",
-    "noticesFile": "runtime/THIRD_PARTY_NOTICES.md",
     "checksums": "sha256 published alongside each runtime archive",
-    "signing": "Sigstore cosign bundle and GitHub build provenance attestation"
+    "signing": "Sigstore cosign bundle and GitHub build provenance attestation",
+    "provenanceFiles": [
+      "runtime/PROVENANCE.json",
+      "runtime/MANIFEST.json",
+      "runtime/LICENSES.md",
+      "runtime/sbom.cdx.json",
+      "runtime/sbom.spdx.json",
+      "runtime/THIRD_PARTY_NOTICES.md"
+    ],
+    "licenseInventory": [
+      "config/linux-runtime-packages.json",
+      "config/runtime-library-licenses.json"
+    ]
   }
 }

@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 
+import { createZip } from './zip.mjs';
+
 const root = resolve(import.meta.dirname, '..');
 const packageJson = JSON.parse(
   await readFile(join(root, 'package.json'), 'utf8'),
@@ -191,29 +193,41 @@ const archive = join(
   `${archiveName}.${platform === 'windows' ? 'zip' : 'tar.gz'}`,
 );
 await rm(archive, { force: true });
-await new Promise((resolvePromise, reject) => {
-  const child = spawn(
-    'tar',
-    [
-      ...(platform === 'windows' ? ['-a', '-cf'] : ['-czf']),
-      basename(archive),
-      basename(stage),
-    ],
-    {
+if (platform === 'windows') {
+  const entries = [];
+  for (const path of (await files(stage)).sort()) {
+    const relativePath = relative(stage, path).replaceAll(
+      String.fromCharCode(92),
+      '/',
+    );
+    entries.push({
+      path: `${basename(stage)}/${relativePath}`,
+      data: await readFile(path),
+      mode: 0o644,
+    });
+  }
+  await writeFile(archive, createZip(entries));
+  const magic = (await readFile(archive)).subarray(0, 4).toString('hex');
+  if (magic !== '504b0304') {
+    throw new Error(`Release archive is not a ZIP file (magic ${magic})`);
+  }
+} else {
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn('tar', ['-czf', basename(archive), basename(stage)], {
       cwd: output,
       shell: false,
       windowsHide: true,
       stdio: 'inherit',
       env: { ...process.env, CI: 'true' },
-    },
-  );
-  child.on('error', reject);
-  child.on('close', (code) =>
-    code === 0
-      ? resolvePromise()
-      : reject(new Error(`tar exited with ${String(code)}`)),
-  );
-});
+    });
+    child.on('error', reject);
+    child.on('close', (code) =>
+      code === 0
+        ? resolvePromise()
+        : reject(new Error(`tar exited with ${String(code)}`)),
+    );
+  });
+}
 const archiveHash = createHash('sha256')
   .update(await readFile(archive))
   .digest('hex');

@@ -1,0 +1,1448 @@
+{
+  "schemaVersion": 1,
+  "source": "Ubuntu 24.04 packages",
+  "packages": [
+    {
+      "name": "ffmpeg",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/ffmpeg",
+      "files": ["ffprobe"]
+    },
+    {
+      "name": "fonts-dejavu-core",
+      "version": "2.37-8",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/fonts-dejavu-core",
+      "files": ["DejaVuSerif.ttf"]
+    },
+    {
+      "name": "fonts-dejavu-mono",
+      "version": "2.37-8",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/fonts-dejavu-mono",
+      "files": ["DejaVuSansMono.ttf"]
+    },
+    {
+      "name": "libaom3",
+      "version": "3.8.2-2ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libaom3",
+      "files": ["libaom.so.3"]
+    },
+    {
+      "name": "libapparmor1",
+      "version": "4.0.1really4.0.1-0ubuntu0.24.04.9",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libapparmor1",
+      "files": ["libapparmor.so.1"]
+    },
+    {
+      "name": "libasound2t64",
+      "version": "1.2.11-1ubuntu0.6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libasound2t64",
+      "files": ["libasound.so.2"]
+    },
+    {
+      "name": "libass9",
+      "version": "1:0.17.1-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libass9",
+      "files": ["libass.so.9"]
+    },
+    {
+      "name": "libasyncns0",
+      "version": "0.8-6build4",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libasyncns0",
+      "files": ["libasyncns.so.0"]
+    },
+    {
+      "name": "libavc1394-0",
+      "version": "0.5.4-5build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavc1394-0",
+      "files": ["librom1394.so.0"]
+    },
+    {
+      "name": "libavcodec60",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavcodec60",
+      "files": ["libavcodec.so.60"]
+    },
+    {
+      "name": "libavdevice60",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavdevice60",
+      "files": ["libavdevice.so.60"]
+    },
+    {
+      "name": "libavfilter9",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavfilter9",
+      "files": ["libavfilter.so.9"]
+    },
+    {
+      "name": "libavformat60",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavformat60",
+      "files": ["libavformat.so.60"]
+    },
+    {
+      "name": "libavutil58",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libavutil58",
+      "files": ["libavutil.so.58"]
+    },
+    {
+      "name": "libblas3",
+      "version": "3.12.0-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libblas3",
+      "files": ["libblas.so.3"]
+    },
+    {
+      "name": "libblkid1",
+      "version": "2.39.3-9ubuntu6.7",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libblkid1",
+      "files": ["libblkid.so.1"]
+    },
+    {
+      "name": "libbluray2",
+      "version": "1:1.3.4-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libbluray2",
+      "files": ["libbluray.so.2"]
+    },
+    {
+      "name": "libbrotli1",
+      "version": "1.1.0-2ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libbrotli1",
+      "files": ["libbrotlienc.so.1"]
+    },
+    {
+      "name": "libbs2b0",
+      "version": "3.1.0+dfsg-7build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libbs2b0",
+      "files": ["libbs2b.so.0"]
+    },
+    {
+      "name": "libbsd0",
+      "version": "0.12.1-1build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libbsd0",
+      "files": ["libbsd.so.0"]
+    },
+    {
+      "name": "libbz2-1.0",
+      "version": "1.0.8-5.1ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libbz2-1.0",
+      "files": ["libbz2.so.1.0"]
+    },
+    {
+      "name": "libcaca0",
+      "version": "0.99.beta20-4ubuntu0.3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcaca0",
+      "files": ["libcaca.so.0"]
+    },
+    {
+      "name": "libcairo-gobject2",
+      "version": "1.18.0-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcairo-gobject2",
+      "files": ["libcairo-gobject.so.2"]
+    },
+    {
+      "name": "libcairo2",
+      "version": "1.18.0-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcairo2",
+      "files": ["libcairo.so.2"]
+    },
+    {
+      "name": "libcap2",
+      "version": "1:2.66-5ubuntu2.4",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcap2",
+      "files": ["libcap.so.2"]
+    },
+    {
+      "name": "libcdio-cdda2t64",
+      "version": "10.2+2.0.1-1.1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcdio-cdda2t64",
+      "files": ["libcdio_cdda.so.2"]
+    },
+    {
+      "name": "libcdio-paranoia2t64",
+      "version": "10.2+2.0.1-1.1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcdio-paranoia2t64",
+      "files": ["libcdio_paranoia.so.2"]
+    },
+    {
+      "name": "libcdio19t64",
+      "version": "2.1.0-4.1ubuntu1.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcdio19t64",
+      "files": ["libcdio.so.19"]
+    },
+    {
+      "name": "libchromaprint1",
+      "version": "1.5.1-5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libchromaprint1",
+      "files": ["libchromaprint.so.1"]
+    },
+    {
+      "name": "libcjson1",
+      "version": "1.7.17-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcjson1",
+      "files": ["libcjson.so.1"]
+    },
+    {
+      "name": "libcodec2-1.2",
+      "version": "1.2.0-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcodec2-1.2",
+      "files": ["libcodec2.so.1.2"]
+    },
+    {
+      "name": "libcom-err2",
+      "version": "1.47.0-2.4~exp1ubuntu4.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libcom-err2",
+      "files": ["libcom_err.so.2"]
+    },
+    {
+      "name": "libdatrie1",
+      "version": "0.2.13-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdatrie1",
+      "files": ["libdatrie.so.1"]
+    },
+    {
+      "name": "libdav1d7",
+      "version": "1.4.1-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdav1d7",
+      "files": ["libdav1d.so.7"]
+    },
+    {
+      "name": "libdb5.3t64",
+      "version": "5.3.28+dfsg2-7",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdb5.3t64",
+      "files": ["libdb-5.3.so"]
+    },
+    {
+      "name": "libdbus-1-3",
+      "version": "1.14.10-4ubuntu4.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdbus-1-3",
+      "files": ["libdbus-1.so.3"]
+    },
+    {
+      "name": "libdc1394-25",
+      "version": "2.2.6-4build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdc1394-25",
+      "files": ["libdc1394.so.25"]
+    },
+    {
+      "name": "libdecor-0-0",
+      "version": "0.2.2-1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdecor-0-0",
+      "files": ["libdecor-0.so.0"]
+    },
+    {
+      "name": "libdouble-conversion3",
+      "version": "3.3.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdouble-conversion3",
+      "files": ["libdouble-conversion.so.3"]
+    },
+    {
+      "name": "libdrm2",
+      "version": "2.4.125-1ubuntu0.1~24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libdrm2",
+      "files": ["libdrm.so.2"]
+    },
+    {
+      "name": "libebur128-1",
+      "version": "1.2.6-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libebur128-1",
+      "files": ["libebur128.so.1"]
+    },
+    {
+      "name": "libexpat1",
+      "version": "2.6.1-2ubuntu0.10",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libexpat1",
+      "files": ["libexpat.so.1"]
+    },
+    {
+      "name": "libffi8",
+      "version": "3.4.6-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libffi8",
+      "files": ["libffi.so.8"]
+    },
+    {
+      "name": "libfftw3-double3",
+      "version": "3.3.10-1ubuntu3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libfftw3-double3",
+      "files": ["libfftw3.so.3"]
+    },
+    {
+      "name": "libflac12t64",
+      "version": "1.4.3+ds-2.1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libflac12t64",
+      "files": ["libFLAC.so.12"]
+    },
+    {
+      "name": "libflite1",
+      "version": "2.2-6build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libflite1",
+      "files": ["libflite_usenglish.so.1"]
+    },
+    {
+      "name": "libfontconfig1",
+      "version": "2.15.0-1.1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libfontconfig1",
+      "files": ["libfontconfig.so.1"]
+    },
+    {
+      "name": "libfreetype6",
+      "version": "2.13.2+dfsg-1ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libfreetype6",
+      "files": ["libfreetype.so.6"]
+    },
+    {
+      "name": "libfribidi0",
+      "version": "1.0.13-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libfribidi0",
+      "files": ["libfribidi.so.0"]
+    },
+    {
+      "name": "libgbm1",
+      "version": "25.2.8-0ubuntu0.24.04.5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgbm1",
+      "files": ["libgbm.so.1"]
+    },
+    {
+      "name": "libgcc-s1",
+      "version": "14.2.0-4ubuntu2~24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgcc-s1",
+      "files": ["libgcc_s.so.1"]
+    },
+    {
+      "name": "libgcrypt20",
+      "version": "1.10.3-2ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgcrypt20",
+      "files": ["libgcrypt.so.20"]
+    },
+    {
+      "name": "libgdk-pixbuf-2.0-0",
+      "version": "2.42.10+dfsg-3ubuntu3.4",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgdk-pixbuf-2.0-0",
+      "files": ["libgdk_pixbuf-2.0.so.0"]
+    },
+    {
+      "name": "libgfortran5",
+      "version": "14.2.0-4ubuntu2~24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgfortran5",
+      "files": ["libgfortran.so.5"]
+    },
+    {
+      "name": "libgl1",
+      "version": "1.7.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgl1",
+      "files": ["libGL.so.1"]
+    },
+    {
+      "name": "libglib2.0-0t64",
+      "version": "2.80.0-6ubuntu3.10",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libglib2.0-0t64",
+      "files": ["libgobject-2.0.so.0"]
+    },
+    {
+      "name": "libglvnd0",
+      "version": "1.7.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libglvnd0",
+      "files": ["libGLdispatch.so.0"]
+    },
+    {
+      "name": "libglx0",
+      "version": "1.7.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libglx0",
+      "files": ["libGLX.so.0"]
+    },
+    {
+      "name": "libgme0",
+      "version": "0.6.3-7build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgme0",
+      "files": ["libgme.so.0"]
+    },
+    {
+      "name": "libgmp10",
+      "version": "2:6.3.0+dfsg-2ubuntu6.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgmp10",
+      "files": ["libgmp.so.10"]
+    },
+    {
+      "name": "libgnutls30t64",
+      "version": "3.8.3-1.1ubuntu3.6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgnutls30t64",
+      "files": ["libgnutls.so.30"]
+    },
+    {
+      "name": "libgomp1",
+      "version": "14.2.0-4ubuntu2~24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgomp1",
+      "files": ["libgomp.so.1"]
+    },
+    {
+      "name": "libgpg-error0",
+      "version": "1.47-3build2.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgpg-error0",
+      "files": ["libgpg-error.so.0"]
+    },
+    {
+      "name": "libgraphite2-3",
+      "version": "1.3.14-2ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgraphite2-3",
+      "files": ["libgraphite2.so.3"]
+    },
+    {
+      "name": "libgsm1",
+      "version": "1.0.22-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgsm1",
+      "files": ["libgsm.so.1"]
+    },
+    {
+      "name": "libgssapi-krb5-2",
+      "version": "1.20.1-6ubuntu2.13",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libgssapi-krb5-2",
+      "files": ["libgssapi_krb5.so.2"]
+    },
+    {
+      "name": "libharfbuzz0b",
+      "version": "8.3.0-2ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libharfbuzz0b",
+      "files": ["libharfbuzz.so.0"]
+    },
+    {
+      "name": "libhogweed6t64",
+      "version": "3.9.1-2.2build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libhogweed6t64",
+      "files": ["libhogweed.so.6"]
+    },
+    {
+      "name": "libhwy1t64",
+      "version": "1.0.7-8.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libhwy1t64",
+      "files": ["libhwy.so.1"]
+    },
+    {
+      "name": "libicu74",
+      "version": "74.2-1ubuntu3.3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libicu74",
+      "files": ["libicuuc.so.74"]
+    },
+    {
+      "name": "libidn2-0",
+      "version": "2.3.7-2build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libidn2-0",
+      "files": ["libidn2.so.0"]
+    },
+    {
+      "name": "libiec61883-0",
+      "version": "1.2.0-6build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libiec61883-0",
+      "files": ["libiec61883.so.0"]
+    },
+    {
+      "name": "libjack-jackd2-0",
+      "version": "1.9.21~dfsg-3ubuntu3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libjack-jackd2-0",
+      "files": ["libjack.so.0"]
+    },
+    {
+      "name": "libjpeg-turbo8",
+      "version": "2.1.5-2ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libjpeg-turbo8",
+      "files": ["libjpeg.so.8"]
+    },
+    {
+      "name": "libjxl0.7",
+      "version": "0.7.0-10.2ubuntu6.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libjxl0.7",
+      "files": ["libjxl_threads.so.0.7"]
+    },
+    {
+      "name": "libk5crypto3",
+      "version": "1.20.1-6ubuntu2.13",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libk5crypto3",
+      "files": ["libk5crypto.so.3"]
+    },
+    {
+      "name": "libkeyutils1",
+      "version": "1.6.3-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libkeyutils1",
+      "files": ["libkeyutils.so.1"]
+    },
+    {
+      "name": "libkrb5-3",
+      "version": "1.20.1-6ubuntu2.13",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libkrb5-3",
+      "files": ["libkrb5.so.3"]
+    },
+    {
+      "name": "libkrb5support0",
+      "version": "1.20.1-6ubuntu2.13",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libkrb5support0",
+      "files": ["libkrb5support.so.0"]
+    },
+    {
+      "name": "liblapack3",
+      "version": "3.12.0-3build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/liblapack3",
+      "files": ["liblapack.so.3"]
+    },
+    {
+      "name": "liblcms2-2",
+      "version": "2.14-2ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/liblcms2-2",
+      "files": ["liblcms2.so.2"]
+    },
+    {
+      "name": "liblilv-0-0",
+      "version": "0.24.22-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/liblilv-0-0",
+      "files": ["liblilv-0.so.0"]
+    },
+    {
+      "name": "liblz4-1",
+      "version": "1.9.4-1build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/liblz4-1",
+      "files": ["liblz4.so.1"]
+    },
+    {
+      "name": "liblzma5",
+      "version": "5.6.1+really5.4.5-1ubuntu0.4",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/liblzma5",
+      "files": ["liblzma.so.5"]
+    },
+    {
+      "name": "libmbedcrypto7t64",
+      "version": "2.28.8-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmbedcrypto7t64",
+      "files": ["libmbedcrypto.so.7"]
+    },
+    {
+      "name": "libmd0",
+      "version": "1.1.0-2build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmd0",
+      "files": ["libmd.so.0"]
+    },
+    {
+      "name": "libmd4c0",
+      "version": "0.4.8-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmd4c0",
+      "files": ["libmd4c.so.0"]
+    },
+    {
+      "name": "libmlt7",
+      "version": "7.22.0-1build6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmlt7",
+      "files": ["libmltxml.so"]
+    },
+    {
+      "name": "libmount1",
+      "version": "2.39.3-9ubuntu6.7",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmount1",
+      "files": ["libmount.so.1"]
+    },
+    {
+      "name": "libmp3lame0",
+      "version": "3.100-6build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmp3lame0",
+      "files": ["libmp3lame.so.0"]
+    },
+    {
+      "name": "libmpg123-0t64",
+      "version": "1.32.5-1ubuntu1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmpg123-0t64",
+      "files": ["libmpg123.so.0"]
+    },
+    {
+      "name": "libmysofa1",
+      "version": "1.3.2+dfsg-2ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libmysofa1",
+      "files": ["libmysofa.so.1"]
+    },
+    {
+      "name": "libncursesw6",
+      "version": "6.4+20240113-1ubuntu2.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libncursesw6",
+      "files": ["libncursesw.so.6"]
+    },
+    {
+      "name": "libnettle8t64",
+      "version": "3.9.1-2.2build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libnettle8t64",
+      "files": ["libnettle.so.8"]
+    },
+    {
+      "name": "libnorm1t64",
+      "version": "1.5.9+dfsg-3.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libnorm1t64",
+      "files": ["libnorm.so.1"]
+    },
+    {
+      "name": "libnuma1",
+      "version": "2.0.18-1ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libnuma1",
+      "files": ["libnuma.so.1"]
+    },
+    {
+      "name": "libogg0",
+      "version": "1.3.5-3build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libogg0",
+      "files": ["libogg.so.0"]
+    },
+    {
+      "name": "libopenal1",
+      "version": "1:1.23.1-4build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libopenal1",
+      "files": ["libopenal.so.1"]
+    },
+    {
+      "name": "libopenjp2-7",
+      "version": "2.5.0-2ubuntu0.6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libopenjp2-7",
+      "files": ["libopenjp2.so.7"]
+    },
+    {
+      "name": "libopenmpt0t64",
+      "version": "0.7.3-1.1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libopenmpt0t64",
+      "files": ["libopenmpt.so.0"]
+    },
+    {
+      "name": "libopus0",
+      "version": "1.4-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libopus0",
+      "files": ["libopus.so.0"]
+    },
+    {
+      "name": "libp11-kit0",
+      "version": "0.25.3-4ubuntu2.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libp11-kit0",
+      "files": ["libp11-kit.so.0"]
+    },
+    {
+      "name": "libpango-1.0-0",
+      "version": "1.52.1+ds-1ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpango-1.0-0",
+      "files": ["libpango-1.0.so.0"]
+    },
+    {
+      "name": "libpangocairo-1.0-0",
+      "version": "1.52.1+ds-1ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpangocairo-1.0-0",
+      "files": ["libpangocairo-1.0.so.0"]
+    },
+    {
+      "name": "libpangoft2-1.0-0",
+      "version": "1.52.1+ds-1ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpangoft2-1.0-0",
+      "files": ["libpangoft2-1.0.so.0"]
+    },
+    {
+      "name": "libpcre2-16-0",
+      "version": "10.42-4ubuntu2.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpcre2-16-0",
+      "files": ["libpcre2-16.so.0"]
+    },
+    {
+      "name": "libpcre2-8-0",
+      "version": "10.42-4ubuntu2.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpcre2-8-0",
+      "files": ["libpcre2-8.so.0"]
+    },
+    {
+      "name": "libpgm-5.3-0t64",
+      "version": "5.3.128~dfsg-2.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpgm-5.3-0t64",
+      "files": ["libpgm-5.3.so.0"]
+    },
+    {
+      "name": "libpixman-1-0",
+      "version": "0.42.2-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpixman-1-0",
+      "files": ["libpixman-1.so.0"]
+    },
+    {
+      "name": "libplacebo338",
+      "version": "6.338.2-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libplacebo338",
+      "files": ["libplacebo.so.338"]
+    },
+    {
+      "name": "libpng16-16t64",
+      "version": "1.6.43-5ubuntu0.7",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpng16-16t64",
+      "files": ["libpng16.so.16"]
+    },
+    {
+      "name": "libpocketsphinx3",
+      "version": "0.8.0+real5prealpha+1-15ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpocketsphinx3",
+      "files": ["libpocketsphinx.so.3"]
+    },
+    {
+      "name": "libpostproc57",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpostproc57",
+      "files": ["libpostproc.so.57"]
+    },
+    {
+      "name": "libpulse0",
+      "version": "1:16.1+dfsg1-2ubuntu10.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libpulse0",
+      "files": ["libpulsecommon-16.1.so"]
+    },
+    {
+      "name": "libqt5core5t64",
+      "version": "5.15.13+dfsg-1ubuntu1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libqt5core5t64",
+      "files": ["libQt5Core.so.5"]
+    },
+    {
+      "name": "libqt5gui5t64",
+      "version": "5.15.13+dfsg-1ubuntu1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libqt5gui5t64",
+      "files": ["libqoffscreen.so"]
+    },
+    {
+      "name": "libqt5svg5",
+      "version": "5.15.13-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libqt5svg5",
+      "files": ["libqsvg.so"]
+    },
+    {
+      "name": "libqt5widgets5t64",
+      "version": "5.15.13+dfsg-1ubuntu1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libqt5widgets5t64",
+      "files": ["libQt5Widgets.so.5"]
+    },
+    {
+      "name": "libqt5xml5t64",
+      "version": "5.15.13+dfsg-1ubuntu1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libqt5xml5t64",
+      "files": ["libQt5Xml.so.5"]
+    },
+    {
+      "name": "librabbitmq4",
+      "version": "0.11.0-1ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/librabbitmq4",
+      "files": ["librabbitmq.so.4"]
+    },
+    {
+      "name": "librav1e0",
+      "version": "0.7.1-2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/librav1e0",
+      "files": ["librav1e.so.0"]
+    },
+    {
+      "name": "libraw1394-11",
+      "version": "2.1.2-2build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libraw1394-11",
+      "files": ["libraw1394.so.11"]
+    },
+    {
+      "name": "librist4",
+      "version": "0.2.10+dfsg-2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/librist4",
+      "files": ["librist.so.4"]
+    },
+    {
+      "name": "librsvg2-2",
+      "version": "2.58.0+dfsg-1ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/librsvg2-2",
+      "files": ["librsvg-2.so.2"]
+    },
+    {
+      "name": "librubberband2",
+      "version": "3.3.0+dfsg-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/librubberband2",
+      "files": ["librubberband.so.2"]
+    },
+    {
+      "name": "libsamplerate0",
+      "version": "0.2.2-4build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsamplerate0",
+      "files": ["libsamplerate.so.0"]
+    },
+    {
+      "name": "libsdl2-2.0-0",
+      "version": "2.30.0+dfsg-1ubuntu3.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsdl2-2.0-0",
+      "files": ["libSDL2-2.0.so.0"]
+    },
+    {
+      "name": "libselinux1",
+      "version": "3.5-2ubuntu2.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libselinux1",
+      "files": ["libselinux.so.1"]
+    },
+    {
+      "name": "libserd-0-0",
+      "version": "0.32.2-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libserd-0-0",
+      "files": ["libserd-0.so.0"]
+    },
+    {
+      "name": "libsharpyuv0",
+      "version": "1.3.2-0.4build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsharpyuv0",
+      "files": ["libsharpyuv.so.0"]
+    },
+    {
+      "name": "libshine3",
+      "version": "3.1.1-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libshine3",
+      "files": ["libshine.so.3"]
+    },
+    {
+      "name": "libslang2",
+      "version": "2.3.3-3ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libslang2",
+      "files": ["libslang.so.2"]
+    },
+    {
+      "name": "libsnappy1v5",
+      "version": "1.1.10-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsnappy1v5",
+      "files": ["libsnappy.so.1"]
+    },
+    {
+      "name": "libsndfile1",
+      "version": "1.2.2-1ubuntu5.24.04.3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsndfile1",
+      "files": ["libsndfile.so.1"]
+    },
+    {
+      "name": "libsndio7.0",
+      "version": "1.9.0-0.3build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsndio7.0",
+      "files": ["libsndio.so.7"]
+    },
+    {
+      "name": "libsodium23",
+      "version": "1.0.18-1ubuntu0.24.04.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsodium23",
+      "files": ["libsodium.so.23"]
+    },
+    {
+      "name": "libsord-0-0",
+      "version": "0.16.16-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsord-0-0",
+      "files": ["libsord-0.so.0"]
+    },
+    {
+      "name": "libsoxr0",
+      "version": "0.1.3-4build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsoxr0",
+      "files": ["libsoxr.so.0"]
+    },
+    {
+      "name": "libspeex1",
+      "version": "1.2.1-2ubuntu2.24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libspeex1",
+      "files": ["libspeex.so.1"]
+    },
+    {
+      "name": "libsphinxbase3t64",
+      "version": "0.8+5prealpha+1-17build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsphinxbase3t64",
+      "files": ["libsphinxbase.so.3"]
+    },
+    {
+      "name": "libsratom-0-0",
+      "version": "0.6.16-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsratom-0-0",
+      "files": ["libsratom-0.so.0"]
+    },
+    {
+      "name": "libsrt1.5-gnutls",
+      "version": "1.5.3-1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsrt1.5-gnutls",
+      "files": ["libsrt-gnutls.so.1.5"]
+    },
+    {
+      "name": "libssh-gcrypt-4",
+      "version": "0.10.6-2ubuntu0.6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libssh-gcrypt-4",
+      "files": ["libssh-gcrypt.so.4"]
+    },
+    {
+      "name": "libssl3t64",
+      "version": "3.0.13-0ubuntu3.18",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libssl3t64",
+      "files": ["libssl.so.3"]
+    },
+    {
+      "name": "libstdc++6",
+      "version": "14.2.0-4ubuntu2~24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libstdc++6",
+      "files": ["libstdc++.so.6"]
+    },
+    {
+      "name": "libsvtav1enc1d1",
+      "version": "1.7.0+dfsg-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsvtav1enc1d1",
+      "files": ["libSvtAv1Enc.so.1"]
+    },
+    {
+      "name": "libswresample4",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libswresample4",
+      "files": ["libswresample.so.4"]
+    },
+    {
+      "name": "libswscale7",
+      "version": "7:6.1.1-3ubuntu5",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libswscale7",
+      "files": ["libswscale.so.7"]
+    },
+    {
+      "name": "libsystemd0",
+      "version": "255.4-1ubuntu8.19",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libsystemd0",
+      "files": ["libsystemd.so.0"]
+    },
+    {
+      "name": "libtasn1-6",
+      "version": "4.19.0-3ubuntu0.24.04.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libtasn1-6",
+      "files": ["libtasn1.so.6"]
+    },
+    {
+      "name": "libthai0",
+      "version": "0.1.29-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libthai0",
+      "files": ["libthai.so.0"]
+    },
+    {
+      "name": "libtheora0",
+      "version": "1.1.1+dfsg.1-16.1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libtheora0",
+      "files": ["libtheoraenc.so.1"]
+    },
+    {
+      "name": "libtinfo6",
+      "version": "6.4+20240113-1ubuntu2.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libtinfo6",
+      "files": ["libtinfo.so.6"]
+    },
+    {
+      "name": "libtwolame0",
+      "version": "0.4.0-2build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libtwolame0",
+      "files": ["libtwolame.so.0"]
+    },
+    {
+      "name": "libudev1",
+      "version": "255.4-1ubuntu8.19",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libudev1",
+      "files": ["libudev.so.1"]
+    },
+    {
+      "name": "libudfread0",
+      "version": "1.1.2-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libudfread0",
+      "files": ["libudfread.so.0"]
+    },
+    {
+      "name": "libunibreak5",
+      "version": "5.1-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libunibreak5",
+      "files": ["libunibreak.so.5"]
+    },
+    {
+      "name": "libunistring5",
+      "version": "1.1-2build1.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libunistring5",
+      "files": ["libunistring.so.5"]
+    },
+    {
+      "name": "libusb-1.0-0",
+      "version": "2:1.0.27-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libusb-1.0-0",
+      "files": ["libusb-1.0.so.0"]
+    },
+    {
+      "name": "libva-drm2",
+      "version": "2.20.0-2ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libva-drm2",
+      "files": ["libva-drm.so.2"]
+    },
+    {
+      "name": "libva-x11-2",
+      "version": "2.20.0-2ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libva-x11-2",
+      "files": ["libva-x11.so.2"]
+    },
+    {
+      "name": "libva2",
+      "version": "2.20.0-2ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libva2",
+      "files": ["libva.so.2"]
+    },
+    {
+      "name": "libvdpau1",
+      "version": "1.5-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvdpau1",
+      "files": ["libvdpau.so.1"]
+    },
+    {
+      "name": "libvidstab1.1",
+      "version": "1.1.0-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvidstab1.1",
+      "files": ["libvidstab.so.1.1"]
+    },
+    {
+      "name": "libvorbis0a",
+      "version": "1.3.7-1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvorbis0a",
+      "files": ["libvorbis.so.0"]
+    },
+    {
+      "name": "libvorbisenc2",
+      "version": "1.3.7-1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvorbisenc2",
+      "files": ["libvorbisenc.so.2"]
+    },
+    {
+      "name": "libvorbisfile3",
+      "version": "1.3.7-1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvorbisfile3",
+      "files": ["libvorbisfile.so.3"]
+    },
+    {
+      "name": "libvpl2",
+      "version": "2023.3.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvpl2",
+      "files": ["libvpl.so.2"]
+    },
+    {
+      "name": "libvpx9",
+      "version": "1.14.0-1ubuntu2.3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvpx9",
+      "files": ["libvpx.so.9"]
+    },
+    {
+      "name": "libvulkan1",
+      "version": "1.3.275.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libvulkan1",
+      "files": ["libvulkan.so.1"]
+    },
+    {
+      "name": "libwayland-client0",
+      "version": "1.22.0-2.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libwayland-client0",
+      "files": ["libwayland-client.so.0"]
+    },
+    {
+      "name": "libwayland-cursor0",
+      "version": "1.22.0-2.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libwayland-cursor0",
+      "files": ["libwayland-cursor.so.0"]
+    },
+    {
+      "name": "libwayland-egl1",
+      "version": "1.22.0-2.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libwayland-egl1",
+      "files": ["libwayland-egl.so.1"]
+    },
+    {
+      "name": "libwebp7",
+      "version": "1.3.2-0.4build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libwebp7",
+      "files": ["libwebp.so.7"]
+    },
+    {
+      "name": "libwebpmux3",
+      "version": "1.3.2-0.4build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libwebpmux3",
+      "files": ["libwebpmux.so.3"]
+    },
+    {
+      "name": "libx11-6",
+      "version": "2:1.8.7-1ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libx11-6",
+      "files": ["libX11.so.6"]
+    },
+    {
+      "name": "libx11-xcb1",
+      "version": "2:1.8.7-1ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libx11-xcb1",
+      "files": ["libX11-xcb.so.1"]
+    },
+    {
+      "name": "libx264-164",
+      "version": "2:0.164.3108+git31e19f9-1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libx264-164",
+      "files": ["libx264.so.164"]
+    },
+    {
+      "name": "libx265-199",
+      "version": "3.5-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libx265-199",
+      "files": ["libx265.so.199"]
+    },
+    {
+      "name": "libxau6",
+      "version": "1:1.0.9-1build6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxau6",
+      "files": ["libXau.so.6"]
+    },
+    {
+      "name": "libxcb-dri3-0",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb-dri3-0",
+      "files": ["libxcb-dri3.so.0"]
+    },
+    {
+      "name": "libxcb-render0",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb-render0",
+      "files": ["libxcb-render.so.0"]
+    },
+    {
+      "name": "libxcb-shape0",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb-shape0",
+      "files": ["libxcb-shape.so.0"]
+    },
+    {
+      "name": "libxcb-shm0",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb-shm0",
+      "files": ["libxcb-shm.so.0"]
+    },
+    {
+      "name": "libxcb-xfixes0",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb-xfixes0",
+      "files": ["libxcb-xfixes.so.0"]
+    },
+    {
+      "name": "libxcb1",
+      "version": "1.15-1ubuntu2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcb1",
+      "files": ["libxcb.so.1"]
+    },
+    {
+      "name": "libxcursor1",
+      "version": "1:1.2.1-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxcursor1",
+      "files": ["libXcursor.so.1"]
+    },
+    {
+      "name": "libxdmcp6",
+      "version": "1:1.1.3-0ubuntu6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxdmcp6",
+      "files": ["libXdmcp.so.6"]
+    },
+    {
+      "name": "libxext6",
+      "version": "2:1.3.4-1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxext6",
+      "files": ["libXext.so.6"]
+    },
+    {
+      "name": "libxfixes3",
+      "version": "1:6.0.0-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxfixes3",
+      "files": ["libXfixes.so.3"]
+    },
+    {
+      "name": "libxi6",
+      "version": "2:1.8.1-1ubuntu0.2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxi6",
+      "files": ["libXi.so.6"]
+    },
+    {
+      "name": "libxkbcommon0",
+      "version": "1.6.0-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxkbcommon0",
+      "files": ["libxkbcommon.so.0"]
+    },
+    {
+      "name": "libxml2",
+      "version": "2.9.14+dfsg-1.3ubuntu3.10",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxml2",
+      "files": ["libxml2.so.2"]
+    },
+    {
+      "name": "libxrandr2",
+      "version": "2:1.5.2-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxrandr2",
+      "files": ["libXrandr.so.2"]
+    },
+    {
+      "name": "libxrender1",
+      "version": "1:0.9.10-1.1ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxrender1",
+      "files": ["libXrender.so.1"]
+    },
+    {
+      "name": "libxss1",
+      "version": "1:1.2.3-1build3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxss1",
+      "files": ["libXss.so.1"]
+    },
+    {
+      "name": "libxv1",
+      "version": "2:1.0.11-1.1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxv1",
+      "files": ["libXv.so.1"]
+    },
+    {
+      "name": "libxvidcore4",
+      "version": "2:1.3.7-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libxvidcore4",
+      "files": ["libxvidcore.so.4"]
+    },
+    {
+      "name": "libzimg2",
+      "version": "3.0.5+ds1-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libzimg2",
+      "files": ["libzimg.so.2"]
+    },
+    {
+      "name": "libzix-0-0",
+      "version": "0.4.2-2build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libzix-0-0",
+      "files": ["libzix-0.so.0"]
+    },
+    {
+      "name": "libzmq5",
+      "version": "4.3.5-1build2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libzmq5",
+      "files": ["libzmq.so.5"]
+    },
+    {
+      "name": "libzstd1",
+      "version": "1.5.5+dfsg2-2ubuntu0.1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libzstd1",
+      "files": ["libzstd.so.1"]
+    },
+    {
+      "name": "libzvbi0t64",
+      "version": "0.2.42-2",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/libzvbi0t64",
+      "files": ["libzvbi.so.0"]
+    },
+    {
+      "name": "melt",
+      "version": "7.22.0-1build6",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/melt",
+      "files": ["melt"]
+    },
+    {
+      "name": "ocl-icd-libopencl1",
+      "version": "2.3.2-1build1",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/ocl-icd-libopencl1",
+      "files": ["libOpenCL.so.1"]
+    },
+    {
+      "name": "zlib1g",
+      "version": "1:1.3.dfsg-3.1ubuntu2.3",
+      "license": "See Ubuntu package copyright",
+      "source": "https://packages.ubuntu.com/noble/zlib1g",
+      "files": ["libz.so.1"]
+    }
+  ]
+}

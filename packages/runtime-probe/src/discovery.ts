@@ -57,6 +57,7 @@ export function findBundledRuntime(
   const platform = options.platform ?? process.platform;
   const candidates: string[] = [];
   const explicit = env.KDENLIVE_MCP_RUNTIME?.trim();
+  if (explicit?.toLowerCase() === 'host') return null;
   if (explicit !== undefined && explicit !== '') {
     const resolved = resolve(explicit);
     candidates.push(resolved, join(resolved, 'runtime'));
@@ -65,10 +66,9 @@ export function findBundledRuntime(
   for (const directory of options.startDirectories ?? []) {
     if (directory !== '') starts.add(resolve(directory));
   }
-  starts.add(resolve(import.meta.dirname));
-  if (process.argv[1] !== undefined)
-    starts.add(dirname(resolve(process.argv[1])));
-  starts.add(resolve(process.cwd()));
+  if (options.startDirectories === undefined) {
+    starts.add(resolve(import.meta.dirname));
+  }
   for (const start of starts) {
     let current = start;
     for (let depth = 0; depth < 8; depth += 1) {

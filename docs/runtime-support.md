@@ -36,8 +36,9 @@ app version and verifies its published SHA-256 before extracting it.
 
 ### Discovery order
 
-1. Bundled `runtime/` folder found beside the application or in the release
-   layout (also `KDENLIVE_MCP_RUNTIME` when set explicitly).
+1. Bundled `runtime/` folder anchored to the installed application root (not the
+   current working directory). `KDENLIVE_MCP_RUNTIME=<path>` selects an explicit
+   bundle; `KDENLIVE_MCP_RUNTIME=host` disables bundled lookup.
 2. `MELT_PATH`, `FFMPEG_PATH`, and `FFPROBE_PATH` as an executable file or a
    containing directory.
 3. `KDENLIVE_ROOT` and `MLT_ROOT`.
@@ -78,23 +79,28 @@ Kdenlive installation (the original `bin/` alone is ~600 MiB).
 
 ### Provenance and licensing
 
-Each runtime archive carries `runtime/PROVENANCE.json`, `runtime/MANIFEST.json`,
-and `runtime/THIRD_PARTY_NOTICES.md` with the exact executable versions, FFmpeg
-configure flags, included modules, excluded components, and source links. The
-Windows FFmpeg build in the Kdenlive 26.12 package was configured with
-`--enable-gpl --enable-version3 --enable-nonfree`; the nonfree flag means legal
-review is required before redistribution, and `--doctor`/packaging emits a
-warning. Linux uses the Ubuntu 24.04 distribution FFmpeg 6.1.1 build. MLT is
-LGPL-2.1-or-later and dynamically loaded; Qt is dynamically linked so relinking
-with compatible Qt builds remains possible. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
-and [ADR 0004](adr/0004-bundled-runtime.md).
+Each runtime archive carries `runtime/PROVENANCE.json` (every bundled file mapped
+to component, version, license, and source), `runtime/LICENSES.md`, `licenses/`
+texts (Ubuntu copyright files on Linux, FFmpeg license on Windows),
+`runtime/MANIFEST.json`, per-archive `sbom.cdx.json`/`sbom.spdx.json`, and
+`runtime/THIRD_PARTY_NOTICES.md` with exact versions, configure flags, and
+source links. Packaging fails hard if FFmpeg reports `--enable-nonfree`. Windows
+uses the pinned FFmpeg-Builds GPL shared build in `config/windows-ffmpeg.json`
+(`pnpm fetch:windows-ffmpeg`); Linux uses the Ubuntu 24.04 distribution
+FFmpeg 6.1.1 build. MLT is LGPL-2.1-or-later and dynamically loaded; Qt is
+dynamically linked so relinking with compatible Qt builds remains possible. See
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and [ADR 0004](adr/0004-bundled-runtime.md).
 
 ### Verification status
 
-- A bare `node:22-trixie-slim` Docker image (Node only, no Kdenlive or system
-  FFmpeg) passed `--doctor`, rendered an export, ingested media, produced frame,
-  range, audio, waveform, and contact-sheet previews, and ran verification using
-  only the bundled Linux runtime.
+- The generated `.zip` and `.tar.gz` archives are extracted from scratch by the
+  test harness (with manifest verification) and tested in a bare
+  `node:22-trixie-slim` Docker image (Node only, no Kdenlive or system FFmpeg),
+  passing `--doctor`, export rendering, media ingest, frame/range/audio/waveform/
+  contact-sheet previews, MCP acceptance, and verification.
+- The installer is unit-tested against a local HTTP server for asset naming,
+  checksum mismatch preservation, atomic overwrite, architecture rejection, and
+  ZIP path-traversal rejection.
 - Windows end-to-end acceptance ran against the pruned bundle with `PATH` and
   Kdenlive environment variables cleared; `--doctor` reported
   `source: bundled`.

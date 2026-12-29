@@ -113,6 +113,49 @@ for (const platform of ['windows', 'linux']) {
     ],
   });
 }
+const linuxPackages = JSON.parse(
+  await readFile(join(root, 'config', 'linux-runtime-packages.json'), 'utf8'),
+);
+for (const pkg of linuxPackages.packages) {
+  const bomRef = `kdenlive-mcp:runtime:linux:${pkg.name}`;
+  components.set(bomRef, {
+    type: 'library',
+    'bom-ref': bomRef,
+    name: pkg.name,
+    version: pkg.version,
+    purl: `pkg:deb/ubuntu/${pkg.name}@${pkg.version}`,
+    licenses: [{ license: { name: pkg.license } }],
+    properties: [
+      { name: 'kdenlive-mcp:platform', value: 'linux-x64' },
+      { name: 'kdenlive-mcp:bundled-runtime', value: 'true' },
+      { name: 'kdenlive-mcp:source', value: pkg.source },
+      { name: 'kdenlive-mcp:files', value: pkg.files.join(', ') },
+    ],
+  });
+}
+const windowsRules = JSON.parse(
+  await readFile(join(root, 'config', 'runtime-library-licenses.json'), 'utf8'),
+).windows;
+const seenWindows = new Set();
+for (const rule of windowsRules) {
+  if (seenWindows.has(rule.name)) continue;
+  seenWindows.add(rule.name);
+  const license =
+    rule.license === '@FFMPEG@' ? 'GPL-3.0-or-later' : rule.license;
+  const bomRef = `kdenlive-mcp:runtime:windows:${rule.name}`;
+  components.set(bomRef, {
+    type: 'library',
+    'bom-ref': bomRef,
+    name: rule.name,
+    version: 'bundled',
+    licenses: [{ license: { name: license } }],
+    properties: [
+      { name: 'kdenlive-mcp:platform', value: 'windows-x64' },
+      { name: 'kdenlive-mcp:bundled-runtime', value: 'true' },
+      { name: 'kdenlive-mcp:source', value: rule.source },
+    ],
+  });
+}
 const sorted = [...components.values()].sort((a, b) =>
   a['bom-ref'].localeCompare(b['bom-ref']),
 );

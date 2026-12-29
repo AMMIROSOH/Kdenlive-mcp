@@ -1,0 +1,9 @@
+{
+  "name": "FFmpeg-Builds Windows x64 GPL shared",
+  "version": "n9.1-68-g08fe207199",
+  "archiveUrl": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-28-13-27/ffmpeg-n9.1-68-g08fe207199-win64-gpl-shared-9.1.zip",
+  "archiveSha256": "31780f176fefa735782d0d8beed1a0653c30a130ca742ce6c3b1a11d37114ddd",
+  "license": "GPL-3.0-or-later",
+  "source": "https://github.com/FFmpeg-Builds/FFmpeg-Builds",
+  "notice": "FFmpeg shared build with GPL codecs (libx264, libx265). No --enable-nonfree flag."
+}

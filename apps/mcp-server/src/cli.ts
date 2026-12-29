@@ -45,7 +45,7 @@ Usage: kdenlive-mcp [options]
   --studio            Start the read-only browser studio (prints one localhost URL)
   --studio-port <n>   Studio port (default: 7600, random if busy)
   --doctor            Probe Node, MLT, FFmpeg, services, and codecs
-  runtime install     Download and install the pinned bundled runtime archive
+  runtime install     Download the pinned runtime archive (SHA-256 checked; --verify-sigstore adds cosign, --dest overrides target)
   --version           Print the version
   --help              Print this help
 `);

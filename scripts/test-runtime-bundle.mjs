@@ -1,9 +1,12 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import process from 'node:process';
+
+import { extractZip } from './zip.mjs';
 
 function argument(name) {
   const index = process.argv.indexOf(name);
@@ -14,7 +17,7 @@ function argument(name) {
 }
 
 const appStage = argument('--app');
-const runtimeStage = argument('--runtime');
+const runtimeArchive = argument('--archive');
 const keep = process.argv.includes('--keep');
 
 function sanitizedEnvironment(workDirectory) {
@@ -67,27 +70,84 @@ async function findApplicationDirectory(stage) {
   throw new Error(`No packaged application found under ${stage}`);
 }
 
-async function findRuntimeDirectory(stage) {
-  if (existsSync(join(stage, 'runtime', 'bin'))) return join(stage, 'runtime');
-  if (existsSync(join(stage, 'bin')) && existsSync(join(stage, 'lib'))) {
-    return stage;
+async function extractRuntimeArchive(archivePath, combined) {
+  const bytes = readFileSync(archivePath);
+  if (archivePath.endsWith('.zip')) {
+    if (bytes.subarray(0, 4).toString('hex') !== '504b0304') {
+      throw new Error('Runtime .zip is not a ZIP archive');
+    }
+    await extractZip(bytes, combined);
+  } else if (archivePath.endsWith('.tar.gz')) {
+    if (bytes.subarray(0, 2).toString('hex') !== '1f8b') {
+      throw new Error('Runtime .tar.gz is not a gzip archive');
+    }
+    const extraction = spawnSync('tar', ['-xzf', archivePath, '-C', combined], {
+      encoding: 'utf8',
+    });
+    if (extraction.status !== 0) {
+      throw new Error(`tar failed: ${extraction.stderr || extraction.stdout}`);
+    }
+  } else {
+    throw new Error(`Unsupported runtime archive: ${archivePath}`);
   }
-  for (const entry of await readdir(stage, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const candidate = join(stage, entry.name, 'runtime');
-    if (existsSync(join(candidate, 'bin'))) return candidate;
+  const runtimeDirectory = join(combined, 'runtime');
+  if (!existsSync(join(runtimeDirectory, 'bin'))) {
+    throw new Error('Runtime archive did not extract a runtime/bin directory');
   }
-  throw new Error(`No runtime found under ${stage}`);
+  return runtimeDirectory;
+}
+
+async function verifyArchiveManifest(runtimeDirectory) {
+  const manifest = JSON.parse(
+    readFileSync(join(runtimeDirectory, 'MANIFEST.json'), 'utf8'),
+  );
+  const actual = new Map();
+  async function visit(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) await visit(path);
+      else if (entry.isFile()) {
+        const name = relative(runtimeDirectory, path).replaceAll(
+          String.fromCharCode(92),
+          '/',
+        );
+        if (name === 'MANIFEST.json') continue;
+        const data = readFileSync(path);
+        actual.set(name, {
+          size: data.length,
+          sha256: createHash('sha256').update(data).digest('hex'),
+        });
+      }
+    }
+  }
+  await visit(runtimeDirectory);
+  for (const expected of manifest.files) {
+    const found = actual.get(expected.path);
+    if (
+      found === undefined ||
+      found.size !== expected.size ||
+      found.sha256 !== expected.sha256
+    ) {
+      throw new Error(`Runtime manifest mismatch: ${expected.path}`);
+    }
+    actual.delete(expected.path);
+  }
+  if (actual.size > 0) {
+    throw new Error(`Unmanifested runtime file: ${actual.keys().next().value}`);
+  }
 }
 
 const work = await mkdtemp(join(tmpdir(), 'kdenlive-mcp-bundle-test-'));
 try {
   const application = await findApplicationDirectory(appStage);
-  const runtime = await findRuntimeDirectory(runtimeStage);
   const combined = join(work, 'kdenlive-mcp');
   await mkdir(combined, { recursive: true });
   await cp(application, combined, { recursive: true });
-  await cp(runtime, join(combined, 'runtime'), { recursive: true });
+  const runtimeDirectory = await extractRuntimeArchive(
+    runtimeArchive,
+    combined,
+  );
+  await verifyArchiveManifest(runtimeDirectory);
   const environment = sanitizedEnvironment(work);
   const entry = join(combined, 'app', 'dist', 'cli.js');
 

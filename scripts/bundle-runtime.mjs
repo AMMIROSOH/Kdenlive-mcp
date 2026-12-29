@@ -11,10 +11,19 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
+
+import { createZip } from './zip.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(
@@ -44,6 +53,15 @@ const archiveName = `kdenlive-mcp-runtime-${packageJson.version}-${platform}-x64
 const stage = join(output, `${archiveName}-stage`);
 const runtimeDir = join(stage, 'runtime');
 const isWindows = platform === 'windows';
+const fileSources = new Map();
+const generatedFiles = new Set([
+  'PROVENANCE.json',
+  'MANIFEST.json',
+  'LICENSES.md',
+  'sbom.cdx.json',
+  'sbom.spdx.json',
+  'THIRD_PARTY_NOTICES.md',
+]);
 
 if (useDocker && !isWindows && !insideContainer) {
   const dockerfile = join(root, 'scripts', 'runtime-builder.Dockerfile');
@@ -88,7 +106,7 @@ if (useDocker && !isWindows && insideContainer) {
 const MLT_MODULES = ['core', 'avformat', 'qt6', 'xml', 'plus'];
 
 const WINDOWS_SYSTEM_DLL =
-  /^(?:api-ms-win-.*|ext-ms-win-.*|kernel32|kernelbase|ntdll|user32|gdi32|shell32|shlwapi|ole32|oleaut32|advapi32|ws2_32|winmm|imm32|comdlg32|version|ucrtbase|msvcp\d|vcruntime\d|bcrypt|crypt32|mswsock|netapi32|userenv|uxtheme|dwmapi|dnsapi|iphlpapi|mpr|psapi|secur32|setupapi|winspool|wtsapi32|dbghelp|combase|rpcrt4|shcore|mscms|d3d9|dxgi|d3d11|opengl32|glu32|winhttp|credui|normaliz|wldap32|msimg32|wininet|oleacc|powrprof|propsys|wintrust|ntasn1|ncrypt|winscard|avrt|mfplat|mf|mfuuid|ksuser|strmiids|quartz|vfw32|olepro32|odbc32|odbccp32|wsock32|usp10|gdiplus|msdmo|devenum|cfgmgr32|dxva2|evr|mfreadwrite|dwrite|d2d1|d3d12|comctl32|uxtheme|winconsole|windowscodecs|dbgeng|mscoree|authz|avicap32)$/iu;
+  /^(?:api-ms-win-.*|ext-ms-win-.*|kernel32|kernelbase|ntdll|user32|gdi32|shell32|shlwapi|ole32|oleaut32|advapi32|ws2_32|winmm|imm32|comdlg32|version|ucrtbase|msvcp\d|vcruntime\d|bcrypt|crypt32|mswsock|netapi32|userenv|uxtheme|dwmapi|dnsapi|iphlpapi|mpr|psapi|secur32|setupapi|winspool|wtsapi32|dbghelp|combase|rpcrt4|shcore|mscms|d3d9|dxgi|d3d11|opengl32|glu32|winhttp|credui|normaliz|wldap32|msimg32|wininet|oleacc|powrprof|propsys|wintrust|ntasn1|ncrypt|winscard|avrt|mfplat|mf|mfuuid|ksuser|strmiids|quartz|vfw32|olepro32|odbc32|odbccp32|wsock32|usp10|gdiplus|msdmo|devenum|cfgmgr32|dxva2|evr|mfreadwrite|dwrite|d2d1|d3d12|comctl32|uxtheme|winconsole|windowscodecs|dbgeng|mscoree|authz|avicap32|bcryptprimitives)$/iu;
 
 const LINUX_SYSTEM_LIBRARY =
   /^(?:ld-linux|linux-vdso|libc\.so|libm\.so|libpthread\.so|libdl\.so|librt\.so|libresolv\.so|libutil\.so|libnsl\.so|libanl\.so|libBrokenLocale\.so|libthread_db\.so)/u;
@@ -252,10 +270,12 @@ function readPeImports(path) {
   return [...new Set(imports)];
 }
 
-async function copyWindowsRuntimeDependencies(runtimePath, sourceBin, seeds) {
+async function copyWindowsRuntimeDependencies(runtimePath, sourceDirs, seeds) {
   const available = new Map();
-  for (const entry of await readdir(sourceBin)) {
-    available.set(entry.toLowerCase(), join(sourceBin, entry));
+  for (const directory of [...sourceDirs].reverse()) {
+    for (const entry of await readdir(directory)) {
+      available.set(entry.toLowerCase(), join(directory, entry));
+    }
   }
   const queue = [...seeds];
   const included = new Set(queue.map((path) => basename(path).toLowerCase()));
@@ -274,35 +294,61 @@ async function copyWindowsRuntimeDependencies(runtimePath, sourceBin, seeds) {
       }
       const target = join(runtimePath, 'bin', basename(source));
       await copyFile(source, target);
+      fileSources.set(target, source);
       queue.push(target);
     }
   }
   if (missing.length > 0) {
-    process.stderr.write(
-      `Missing non-system DLL imports:\n  ${missing.join('\n  ')}\n`,
+    throw new Error(
+      `Missing non-system DLL imports:\n  ${missing.join('\n  ')}`,
     );
   }
 }
 
 async function copyMltData(sourceData, targetData) {
+  for (const required of ['profiles', 'presets']) {
+    if (!existsSync(join(sourceData, required))) {
+      throw new Error(
+        `Required MLT data directory missing: ${join(sourceData, required)}`,
+      );
+    }
+  }
   await mkdir(targetData, { recursive: true });
-  const directories = [...MLT_MODULES, 'qt'];
-  for (const directory of directories) {
+  const directories = [...MLT_MODULES, 'qt', 'qt6'];
+  let copiedModuleData = 0;
+  for (const directory of new Set(directories)) {
     const source = join(sourceData, directory);
     if (existsSync(source)) {
       await cp(source, join(targetData, directory), { recursive: true });
+      copiedModuleData += 1;
     }
+  }
+  if (copiedModuleData === 0) {
+    throw new Error(`No MLT module data directories found under ${sourceData}`);
   }
   for (const file of ['chain_normalizers.ini', 'metaschema.yaml']) {
     const source = join(sourceData, file);
-    if (existsSync(source)) await copyFile(source, join(targetData, file));
+    if (!existsSync(source)) {
+      throw new Error(`Required MLT data file missing: ${source}`);
+    }
+    await copyFile(source, join(targetData, file));
   }
   for (const file of ['profiles', 'presets']) {
-    const source = join(sourceData, file);
-    if (existsSync(source)) {
-      await cp(source, join(targetData, file), { recursive: true });
-    }
+    await cp(join(sourceData, file), join(targetData, file), {
+      recursive: true,
+    });
   }
+}
+
+function detectKdenliveVersion(sourceRoot) {
+  const executable = join(sourceRoot, 'bin', 'kdenlive.exe');
+  if (!existsSync(executable)) return null;
+  const buffer = readFileSync(executable);
+  const text = buffer.toString('latin1');
+  const matches = [...text.matchAll(/\b(2[0-9]\.\d{2}\.\d+)\b/gu)].map(
+    (match) => match[1],
+  );
+  return matches[0] ?? null;
 }
 
 async function packageWindows() {
@@ -324,20 +370,46 @@ async function packageWindows() {
   if (sourceRoot === undefined) {
     throw new Error('Kdenlive installation not found; pass --source <dir>');
   }
+  const ffmpegDir = resolve(
+    argument(
+      '--ffmpeg-dir',
+      process.env.KDENLIVE_MCP_FFMPEG_DIR ??
+        join(root, 'artifacts', 'vendor', 'ffmpeg-win64'),
+    ),
+  );
   const sourceBin = join(sourceRoot, 'bin');
   const sourceModules = join(sourceRoot, 'lib', 'mlt');
-  for (const name of ['melt.exe', 'ffmpeg.exe', 'ffprobe.exe']) {
-    if (!existsSync(join(sourceBin, name))) {
-      throw new Error(`Missing ${join(sourceBin, name)}`);
+  if (!existsSync(join(sourceBin, 'melt.exe'))) {
+    throw new Error(`Missing ${join(sourceBin, 'melt.exe')}`);
+  }
+  for (const name of ['ffmpeg.exe', 'ffprobe.exe']) {
+    if (!existsSync(join(ffmpegDir, name))) {
+      throw new Error(
+        `Redistributable FFmpeg directory is missing ${name}; run pnpm fetch:windows-ffmpeg or pass --ffmpeg-dir`,
+      );
     }
   }
-  await mkdir(join(runtimePathBin(runtimeDir)), { recursive: true });
+  fileSources.set('ffmpeg-dir', ffmpegDir);
+  await mkdir(join(runtimeDir, 'bin'), { recursive: true });
   await mkdir(join(runtimeDir, 'lib', 'mlt'), { recursive: true });
   const seeds = [];
-  for (const name of ['melt.exe', 'ffmpeg.exe', 'ffprobe.exe']) {
+  for (const [name, base] of [
+    ['melt.exe', sourceBin],
+    ['ffmpeg.exe', ffmpegDir],
+    ['ffprobe.exe', ffmpegDir],
+  ]) {
     const target = join(runtimeDir, 'bin', name);
-    await copyFile(join(sourceBin, name), target);
+    await copyFile(join(base, name), target);
+    fileSources.set(target, join(base, name));
     seeds.push(target);
+  }
+  const ffmpegLicense = join(ffmpegDir, 'LICENSE.txt');
+  if (existsSync(ffmpegLicense)) {
+    await mkdir(join(runtimeDir, 'licenses'), { recursive: true });
+    await copyFile(
+      ffmpegLicense,
+      join(runtimeDir, 'licenses', 'FFmpeg-LICENSE.txt'),
+    );
   }
   for (const module of MLT_MODULES) {
     const sourceFile = join(sourceModules, `libmlt${module}.dll`);
@@ -346,6 +418,7 @@ async function packageWindows() {
     }
     const target = join(runtimeDir, 'lib', 'mlt', basename(sourceFile));
     await copyFile(sourceFile, target);
+    fileSources.set(target, sourceFile);
     seeds.push(target);
   }
   const plugins = [
@@ -360,19 +433,24 @@ async function packageWindows() {
       await mkdir(targetDirectory, { recursive: true });
       const target = join(targetDirectory, file);
       await copyFile(sourceFile, target);
+      fileSources.set(target, sourceFile);
       seeds.push(target);
     }
   }
-  await copyWindowsRuntimeDependencies(runtimeDir, sourceBin, seeds);
+  await copyWindowsRuntimeDependencies(
+    runtimeDir,
+    [ffmpegDir, sourceBin],
+    seeds,
+  );
   await copyMltData(
     join(sourceRoot, 'share', 'mlt'),
     join(runtimeDir, 'share', 'mlt'),
   );
-  return { source: 'Kdenlive 26.12 package' };
-}
-
-function runtimePathBin(directory) {
-  return join(directory, 'bin');
+  const kdenliveVersion = detectKdenliveVersion(sourceRoot);
+  return {
+    source: `${kdenliveVersion === null ? 'Installed Kdenlive package' : `Kdenlive ${kdenliveVersion} package`} + FFmpeg-Builds redistributable shared build`,
+    sourceRootLabel: basename(sourceRoot),
+  };
 }
 
 async function readLdd(path) {
@@ -432,6 +510,7 @@ async function packageLinux() {
     const target = join(runtimeDir, 'bin', name);
     await copyFile(sourcePath, target);
     await chmod(target, 0o755);
+    fileSources.set(target, sourcePath);
     seeds.push(target);
   }
   const linuxModuleCandidates = {
@@ -451,6 +530,7 @@ async function packageLinux() {
     const target = join(runtimeDir, 'lib', 'mlt', basename(sourceFile));
     await copyFile(sourceFile, target);
     await chmod(target, 0o755);
+    fileSources.set(target, sourceFile);
     seeds.push(target);
   }
   const pluginRoots = [
@@ -471,12 +551,15 @@ async function packageLinux() {
   for (const [directory, files] of plugins) {
     for (const file of files) {
       const sourceFile = join(pluginRoot, directory, file);
-      if (!existsSync(sourceFile)) continue;
+      if (!existsSync(sourceFile)) {
+        throw new Error(`Required Qt plugin missing: ${sourceFile}`);
+      }
       const targetDirectory = join(runtimeDir, 'plugins', directory);
       await mkdir(targetDirectory, { recursive: true });
       const target = join(targetDirectory, file);
       await copyFile(sourceFile, target);
       await chmod(target, 0o755);
+      fileSources.set(target, sourceFile);
       seeds.push(target);
     }
   }
@@ -488,17 +571,24 @@ async function packageLinux() {
     const target = join(runtimeDir, 'lib', name);
     await copyFile(sourcePath, target);
     await chmod(target, 0o755);
+    fileSources.set(target, sourcePath);
   }
+  const runPatchelf = (args) => {
+    const result = runCapture('patchelf', args);
+    if (result.status !== 0) {
+      throw new Error(`patchelf failed: ${result.stderr || result.stdout}`);
+    }
+  };
   const libFiles = await listFiles(join(runtimeDir, 'lib'));
   for (const file of libFiles) {
     if (file.includes(`${join('lib', 'mlt')}`)) continue;
-    runCapture('patchelf', ['--set-rpath', '$ORIGIN', file]);
+    runPatchelf(['--set-rpath', '$ORIGIN', file]);
   }
   for (const file of await listFiles(join(runtimeDir, 'lib', 'mlt'))) {
-    runCapture('patchelf', ['--set-rpath', '$ORIGIN:$ORIGIN/..', file]);
+    runPatchelf(['--set-rpath', '$ORIGIN:$ORIGIN/..', file]);
   }
   for (const name of ['melt', 'ffmpeg', 'ffprobe']) {
-    runCapture('patchelf', [
+    runPatchelf([
       '--set-rpath',
       '$ORIGIN/../lib',
       join(runtimeDir, 'bin', name),
@@ -509,9 +599,13 @@ async function packageLinux() {
       .slice(join(runtimeDir, 'plugins').length + 1)
       .split(/[\\/]/u).length;
     const prefix = Array.from({ length: depth }, () => '..').join('/');
-    runCapture('patchelf', ['--set-rpath', `$ORIGIN/${prefix}/lib`, file]);
+    runPatchelf(['--set-rpath', `$ORIGIN/${prefix}/lib`, file]);
   }
-  return { sourceRoot: 'Ubuntu 24.04 distribution packages' };
+  const osRelease = existsSync('/etc/os-release')
+    ? readFileSync('/etc/os-release', 'utf8')
+    : '';
+  const pretty = /^PRETTY_NAME="?([^"\n]+)"?/mu.exec(osRelease)?.[1];
+  return { source: pretty ?? 'Linux distribution packages' };
 }
 
 async function bundleLinuxFonts() {
@@ -520,14 +614,15 @@ async function bundleLinuxFonts() {
     '/usr/share/fonts/truetype/liberation',
   ];
   const fontSource = fontSources.find((candidate) => existsSync(candidate));
-  if (fontSource === undefined) return;
-  await cp(
-    fontSource,
-    join(runtimeDir, 'share', 'fonts', basename(fontSource)),
-    {
-      recursive: true,
-    },
-  );
+  if (fontSource === undefined) {
+    throw new Error('No bundled font source found (install fonts-dejavu-core)');
+  }
+  const targetFonts = join(runtimeDir, 'share', 'fonts', basename(fontSource));
+  await cp(fontSource, targetFonts, { recursive: true });
+  for (const file of await listFiles(targetFonts)) {
+    const relativePath = relative(targetFonts, file);
+    fileSources.set(file, join(fontSource, relativePath));
+  }
   const configDirectory = join(runtimeDir, 'etc', 'fonts');
   await mkdir(configDirectory, { recursive: true });
   await writeFile(
@@ -597,12 +692,265 @@ async function verifyRuntime() {
     env: environment,
   });
   require(probeVersion.status === 0, 'ffprobe -version failed');
+  if (platform === 'linux') {
+    const noLibraryPath = { ...environment };
+    delete noLibraryPath.LD_LIBRARY_PATH;
+    const rpathMelt = runCapture(melt, ['-version'], { env: noLibraryPath });
+    const rpathFfmpeg = runCapture(ffmpeg, ['-version'], {
+      env: noLibraryPath,
+    });
+    require(rpathMelt.status ===
+      0, `melt does not run without LD_LIBRARY_PATH (rpath missing): ${rpathMelt.stderr}`);
+    require(rpathFfmpeg.status ===
+      0, `ffmpeg does not run without LD_LIBRARY_PATH (rpath missing): ${rpathFfmpeg.stderr}`);
+  }
   if (failures.length > 0) {
     throw new Error(`Runtime verification failed:\n  ${failures.join('\n  ')}`);
   }
 }
 
-async function writeProvenance(sourceInfo, versionInfo) {
+function linuxPackageInfo(sourcePath) {
+  const canonical = existsSync(sourcePath)
+    ? realpathSync(sourcePath)
+    : sourcePath;
+  let owner = runCapture('dpkg-query', ['-S', canonical]);
+  if (owner.status !== 0) owner = runCapture('dpkg-query', ['-S', sourcePath]);
+  if (owner.status !== 0) return null;
+  const line = owner.stdout.trim().split(/\r?\n/u)[0] ?? '';
+  const match = /^([^:\s]+)(?::[^\s:]+)?: /u.exec(line);
+  if (match?.[1] === undefined) return null;
+  const packageName = match[1];
+  const version = runCapture('dpkg-query', [
+    '-W',
+    '-f=${Version}',
+    packageName,
+  ]).stdout.trim();
+  return { packageName, version };
+}
+
+function copyLinuxCopyrights(components) {
+  const licenseDirectory = join(runtimeDir, 'licenses');
+  for (const component of components) {
+    if (!component.packageName) continue;
+    const packageName = component.packageName;
+    const candidates = [
+      join('/usr/share/doc', packageName, 'copyright'),
+      join('/usr/share/doc', packageName, 'copyright.gz'),
+    ];
+    const source = candidates.find((candidate) => existsSync(candidate));
+    if (source === undefined) {
+      component.license = `See ${join(component.source, 'copyright')}`;
+      continue;
+    }
+    let contents;
+    if (source.endsWith('.gz')) {
+      contents = gunzipSync(readFileSync(source)).toString('utf8');
+    } else {
+      contents = readFileSync(source, 'utf8');
+    }
+    const file = `licenses/${packageName}.txt`;
+    component.licenseFile = file;
+    component.license = `See ${file}`;
+    mkdirSync(licenseDirectory, { recursive: true });
+    writeFileSync(join(licenseDirectory, `${packageName}.txt`), contents);
+  }
+}
+
+async function collectComponents(versionInfo) {
+  const ffmpegInfo = ffmpegLicenseInfo(versionInfo.buildConfiguration);
+  const componentsByKey = new Map();
+  const add = (component, file) => {
+    const key = `${component.name}|${component.version}|${component.license}|${component.source}`;
+    let entry = componentsByKey.get(key);
+    if (entry === undefined) {
+      entry = { ...component, files: [] };
+      componentsByKey.set(key, entry);
+    }
+    entry.files.push(file);
+  };
+  const rules =
+    platform === 'windows'
+      ? JSON.parse(
+          readFileSync(
+            join(root, 'config', 'runtime-library-licenses.json'),
+            'utf8',
+          ),
+        ).windows
+      : [];
+  const windowsMatch = (relativePath) => {
+    if (relativePath.startsWith('share/mlt/'))
+      return {
+        name: 'MLT',
+        version: versionInfo.mltVersion,
+        license: 'LGPL-2.1-or-later',
+        source: 'https://www.mltframework.org/',
+      };
+    if (
+      relativePath.includes('/platforms/') ||
+      relativePath.includes('/imageformats/')
+    ) {
+      return {
+        name: 'Qt 6',
+        license: 'LGPL-3.0-only',
+        source: 'https://www.qt.io/',
+      };
+    }
+    const base = basename(relativePath);
+    for (const rule of rules) {
+      if (!new RegExp(rule.match, 'iu').test(base)) continue;
+      return {
+        name: rule.name,
+        version:
+          rule.name === 'MLT'
+            ? versionInfo.mltVersion
+            : rule.name === 'FFmpeg'
+              ? versionInfo.ffmpegVersion
+              : undefined,
+        license:
+          rule.license === '@FFMPEG@' ? ffmpegInfo.license : rule.license,
+        source: rule.source,
+      };
+    }
+    throw new Error(`Unmapped bundled runtime file: ${relativePath}`);
+  };
+  const dataPackageVersion =
+    platform === 'linux'
+      ? runCapture('dpkg-query', [
+          '-W',
+          '-f=${Version}',
+          'libmlt-data',
+        ]).stdout.trim()
+      : '';
+  for (const path of await listFiles(runtimeDir)) {
+    const relativePath = relative(runtimeDir, path).replaceAll('\\', '/');
+    if (generatedFiles.has(relativePath)) continue;
+    if (relativePath.startsWith('licenses/')) continue;
+    if (platform === 'windows') {
+      add(windowsMatch(relativePath), relativePath);
+      continue;
+    }
+    if (relativePath.startsWith('etc/')) continue;
+    if (relativePath.startsWith('share/mlt/')) {
+      add(
+        {
+          name: 'libmlt-data',
+          version: dataPackageVersion || versionInfo.mltVersion,
+          license: 'LGPL-2.1-or-later',
+          source: 'https://www.mltframework.org/',
+        },
+        relativePath,
+      );
+      continue;
+    }
+    const sourcePath = fileSources.get(path);
+    if (sourcePath === undefined) {
+      throw new Error(`No source mapping for bundled file: ${relativePath}`);
+    }
+    const info = linuxPackageInfo(sourcePath);
+    if (info === null) {
+      throw new Error(
+        `Could not determine package for bundled file: ${relativePath} (${sourcePath})`,
+      );
+    }
+    add(
+      {
+        name: info.packageName,
+        packageName: info.packageName,
+        version: info.version,
+        license: 'see license file',
+        source: `https://packages.ubuntu.com/noble/${info.packageName}`,
+      },
+      relativePath,
+    );
+  }
+  const components = [...componentsByKey.values()].sort((left, right) =>
+    left.name.localeCompare(right.name),
+  );
+  if (platform === 'linux') copyLinuxCopyrights(components);
+  return components;
+}
+
+async function writeComponents(components, versionInfo) {
+  const ffmpegInfo = ffmpegLicenseInfo(versionInfo.buildConfiguration);
+  await writeFile(
+    join(runtimeDir, 'LICENSES.md'),
+    `# Bundled runtime components\n\nThis file inventories every bundled file by upstream component, version, license, and source. Full license texts (when available) are in \`licenses/\`.\n\n| Component | Version | License | Source | Files |\n| --- | --- | --- | --- | --- |\n${components
+      .map(
+        (component) =>
+          `| ${component.name} | ${component.version ?? 'bundled'} | ${component.license} | ${component.source} | ${String(component.files.length)} |`,
+      )
+      .join('\n')}\n`,
+    'utf8',
+  );
+  const cdxComponents = components.map((component) => {
+    const version = component.version ?? 'bundled';
+    const purl = `pkg:generic/${encodeURIComponent(component.name)}@${encodeURIComponent(version)}`;
+    return {
+      type: 'library',
+      'bom-ref': purl,
+      name: component.name,
+      version,
+      purl,
+      licenses: [{ license: { name: component.license } }],
+      properties: [
+        { name: 'kdenlive-mcp:source', value: component.source },
+        { name: 'kdenlive-mcp:files', value: component.files.join(', ') },
+      ],
+    };
+  });
+  const timestamp = new Date().toISOString();
+  await writeFile(
+    join(runtimeDir, 'sbom.cdx.json'),
+    `${JSON.stringify(
+      {
+        bomFormat: 'CycloneDX',
+        specVersion: '1.5',
+        version: 1,
+        metadata: {
+          timestamp,
+          component: {
+            type: 'application',
+            name: 'kdenlive-mcp-runtime',
+            version: packageJson.version,
+          },
+        },
+        components: cdxComponents,
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+  const spdxPackages = cdxComponents.map((component, index) => ({
+    SPDXID: `SPDXRef-Package-${String(index + 1)}`,
+    name: component.name,
+    versionInfo: component.version,
+    downloadLocation: component.properties?.[0]?.value ?? 'NOASSERTION',
+    filesAnalyzed: false,
+    licenseConcluded: component.licenses[0].license.name,
+    licenseDeclared: component.licenses[0].license.name,
+  }));
+  await writeFile(
+    join(runtimeDir, 'sbom.spdx.json'),
+    `${JSON.stringify(
+      {
+        spdxVersion: 'SPDX-2.3',
+        dataLicense: 'CC0-1.0',
+        SPDXID: 'SPDXRef-DOCUMENT',
+        name: `kdenlive-mcp-runtime-${packageJson.version}-${platform}-x64`,
+        created: timestamp,
+        creators: ['Tool: scripts/bundle-runtime.mjs'],
+        packages: spdxPackages,
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+  return ffmpegInfo;
+}
+
+async function writeProvenance(sourceInfo, versionInfo, components) {
   const ffmpegInfo = ffmpegLicenseInfo(versionInfo.buildConfiguration);
   const provenance = {
     schemaVersion: 1,
@@ -633,28 +981,7 @@ async function writeProvenance(sourceInfo, versionInfo) {
         source: 'https://ffmpeg.org/',
       },
     },
-    components: [
-      {
-        name: 'MLT',
-        version: versionInfo.mltVersion,
-        license: 'LGPL-2.1-or-later',
-        source: 'https://www.mltframework.org/',
-      },
-      {
-        name: 'Qt',
-        license: 'LGPL-3.0-only (dynamically linked)',
-        source: 'https://www.qt.io/',
-        relinkNotice:
-          'Qt libraries are dynamically linked and can be replaced with compatible builds to exercise LGPL relinking rights.',
-      },
-      {
-        name: 'FFmpeg',
-        version: versionInfo.ffmpegVersion,
-        license: ffmpegInfo.license,
-        source: 'https://ffmpeg.org/',
-        buildConfiguration: versionInfo.buildConfiguration,
-      },
-    ],
+    components,
     includedMltModules: MLT_MODULES,
     excluded: [
       'Kdenlive GUI and libraries',
@@ -666,6 +993,8 @@ async function writeProvenance(sourceInfo, versionInfo) {
       'frei0r/LADSPA/LV2 plugins',
     ],
     notices: 'THIRD_PARTY_NOTICES.md',
+    licenses: 'LICENSES.md',
+    sbom: ['sbom.cdx.json', 'sbom.spdx.json'],
   };
   await writeFile(
     join(runtimeDir, 'PROVENANCE.json'),
@@ -676,11 +1005,6 @@ async function writeProvenance(sourceInfo, versionInfo) {
     join(root, 'THIRD_PARTY_NOTICES.md'),
     join(runtimeDir, 'THIRD_PARTY_NOTICES.md'),
   );
-  if (ffmpegInfo.nonfree) {
-    process.stderr.write(
-      'WARNING: bundled FFmpeg was built with --enable-nonfree; legal review is required before redistribution.\n',
-    );
-  }
 }
 
 async function writeManifest() {
@@ -726,7 +1050,7 @@ function collectVersions() {
     { env: environment },
   );
   const buildConfiguration = buildResult.stdout || buildResult.stderr;
-  return {
+  const result = {
     mltVersion: parseVersion(
       `${meltResult.stdout}\n${meltResult.stderr}`,
       'mlt',
@@ -745,6 +1069,12 @@ function collectVersions() {
       .join('\n')
       .trim(),
   };
+  if (ffmpegLicenseInfo(result.buildConfiguration).nonfree) {
+    throw new Error(
+      'Refusing to bundle FFmpeg built with --enable-nonfree (not redistributable)',
+    );
+  }
+  return result;
 }
 
 async function createArchive() {
@@ -754,12 +1084,34 @@ async function createArchive() {
     `${archiveName}.${isWindows ? 'zip' : 'tar.gz'}`,
   );
   await rm(archivePath, { force: true });
-  const args = isWindows
-    ? ['-a', '-cf', basename(archivePath), '-C', basename(stage), 'runtime']
-    : ['-czf', basename(archivePath), '-C', basename(stage), 'runtime'];
-  const result = runCapture('tar', args, { cwd: output });
-  if (result.status !== 0) {
-    throw new Error(`tar failed: ${result.stderr || result.stdout}`);
+  if (isWindows) {
+    const entries = [];
+    for (const file of await listFiles(runtimeDir)) {
+      const relativePath = relative(runtimeDir, file).replaceAll('\\', '/');
+      entries.push({
+        path: `runtime/${relativePath}`,
+        data: await readFile(file),
+        mode: relativePath.startsWith('bin/') ? 0o755 : 0o644,
+      });
+    }
+    await writeFile(archivePath, createZip(entries));
+    const magic = (await readFile(archivePath)).subarray(0, 4).toString('hex');
+    if (magic !== '504b0304') {
+      throw new Error(`Windows archive is not a ZIP file (magic ${magic})`);
+    }
+  } else {
+    const result = runCapture(
+      'tar',
+      ['-czf', basename(archivePath), '-C', basename(stage), 'runtime'],
+      { cwd: output },
+    );
+    if (result.status !== 0) {
+      throw new Error(`tar failed: ${result.stderr || result.stdout}`);
+    }
+    const magic = (await readFile(archivePath)).subarray(0, 2).toString('hex');
+    if (magic !== '1f8b') {
+      throw new Error(`Linux archive is not a gzip file (magic ${magic})`);
+    }
   }
   const digest = await hashFile(archivePath);
   await writeFile(
@@ -775,12 +1127,15 @@ await mkdir(runtimeDir, { recursive: true });
 const sourceInfo = isWindows ? await packageWindows() : await packageLinux();
 await verifyRuntime();
 const versionInfo = collectVersions();
+const components = await collectComponents(versionInfo);
+await writeComponents(components, versionInfo);
 await writeProvenance(
   {
     ...sourceInfo,
     archive: archiveName,
   },
   versionInfo,
+  components,
 );
 await writeManifest();
 const rawBytes = await directorySize(runtimeDir);
