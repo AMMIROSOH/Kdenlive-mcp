@@ -4744,3 +4744,67 @@ section[id] {
     stroke-dashoffset: 0;
   }
 }
+
+/* ============================================================
+   Crisp hero media — no transforms on the screenshot itself
+   ============================================================ */
+.hero-banner {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--bg-view);
+}
+.hero-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: none !important;
+  animation: none !important;
+  image-rendering: auto;
+  backface-visibility: visible;
+}
+.hero-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.055) 50%,
+    transparent 58%
+  );
+  transform: translateX(-100%);
+  animation: hero-sheen 11s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+@keyframes hero-sheen {
+  0%,
+  55% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.stage-badge {
+  animation: badge-bob 7s ease-in-out infinite alternate;
+}
+@keyframes badge-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-banner::after {
+    animation: none !important;
+    display: none;
+  }
+  .stage-badge {
+    animation: none !important;
+  }
+}

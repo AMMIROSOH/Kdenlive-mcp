@@ -25,7 +25,7 @@
     />
     <meta
       property="og:image"
-      content="https://ammirosoh.github.io/kdenlive-mcp/media/studio-banner.webp"
+      content="https://ammirosoh.github.io/kdenlive-mcp/og.jpg"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://ammirosoh.github.io/kdenlive-mcp/" />
@@ -343,10 +343,18 @@
               </div>
               <div class="hero-banner">
                 <img
-                  src="./media/studio-banner.webp"
+                  class="hero-shot"
+                  src="./media/hero-studio-2000.webp"
+                  srcset="
+                    ./media/hero-studio-1000.webp 1000w,
+                    ./media/hero-studio-2000.webp 2000w,
+                    ./media/hero-studio-2880.webp 2880w
+                  "
+                  sizes="(max-width: 1240px) calc(100vw - 2.5rem), 1180px"
                   alt="Kdenlive MCP Studio showing a live agent edit: project monitor, timeline, activity feed, and chat"
-                  width="2000"
-                  height="1333"
+                  width="2880"
+                  height="1920"
+                  decoding="async"
                   fetchpriority="high"
                 />
               </div>
@@ -454,14 +462,14 @@
                     <div class="monitor-screen" id="watch-monitor">
                       <img
                         class="still is-active"
-                        src="./media/stills/stage-1.webp"
+                        src="./media/stills/stage-1-hq.webp"
                         alt="Monitor preview before the agent starts"
                         width="640"
                         height="360"
                       />
                       <img
                         class="still"
-                        src="./media/stills/stage-2.webp"
+                        src="./media/stills/stage-2-hq.webp"
                         alt="Monitor preview as the first clips arrive"
                         width="640"
                         height="360"
@@ -469,7 +477,7 @@
                       />
                       <img
                         class="still"
-                        src="./media/stills/stage-3.webp"
+                        src="./media/stills/stage-3-hq.webp"
                         alt="Monitor preview mid-edit"
                         width="640"
                         height="360"
@@ -477,7 +485,7 @@
                       />
                       <img
                         class="still"
-                        src="./media/stills/stage-4.webp"
+                        src="./media/stills/stage-4-hq.webp"
                         alt="Monitor preview with overlays and markers"
                         width="640"
                         height="360"
@@ -485,7 +493,7 @@
                       />
                       <img
                         class="still"
-                        src="./media/stills/stage-5.webp"
+                        src="./media/stills/stage-5-hq.webp"
                         alt="Monitor preview of the finished edit"
                         width="640"
                         height="360"
@@ -906,7 +914,7 @@
                 </div>
                 <div class="mon2-screen">
                   <img
-                    src="./media/crops/monitor-final.webp"
+                    src="./media/crops/monitor-final-hq.webp"
                     alt=""
                     width="640"
                     height="360"
@@ -937,7 +945,7 @@
                 <div class="ghost2-frame">
                   <img
                     class="g2-under"
-                    src="./media/crops/frame-aurora.webp"
+                    src="./media/crops/frame-aurora-hq.webp"
                     alt=""
                     width="640"
                     height="360"
@@ -945,7 +953,7 @@
                   />
                   <img
                     class="g2-over"
-                    src="./media/crops/monitor-final.webp"
+                    src="./media/crops/monitor-final-hq.webp"
                     alt=""
                     width="640"
                     height="360"
@@ -1017,7 +1025,7 @@
                 <div class="bin2-grid">
                   <figure>
                     <img
-                      src="./media/crops/frame-aurora.webp"
+                      src="./media/crops/frame-aurora-hq.webp"
                       alt=""
                       loading="lazy"
                     />
@@ -1027,7 +1035,7 @@
                   </figure>
                   <figure>
                     <img
-                      src="./media/crops/frame-limb.webp"
+                      src="./media/crops/frame-limb-hq.webp"
                       alt=""
                       loading="lazy"
                     />
@@ -1037,7 +1045,7 @@
                   </figure>
                   <figure>
                     <img
-                      src="./media/crops/frame-nile.webp"
+                      src="./media/crops/frame-nile-hq.webp"
                       alt=""
                       loading="lazy"
                     />
@@ -1047,7 +1055,7 @@
                   </figure>
                   <figure>
                     <img
-                      src="./media/crops/frame-sahara.webp"
+                      src="./media/crops/frame-sahara-hq.webp"
                       alt=""
                       loading="lazy"
                     />
@@ -1184,11 +1192,11 @@
                 <button
                   type="button"
                   class="gallery-btn"
-                  data-lightbox="./media/crops/gallery-studio.webp"
+                  data-lightbox="./media/crops/gallery-studio-hq.webp"
                   data-caption="Above the Horizon at picture-lock — rev 32 in the read-only studio"
                 >
                   <img
-                    src="./media/crops/gallery-studio.webp"
+                    src="./media/crops/gallery-studio-hq.webp"
                     alt="Kdenlive MCP Studio at picture-lock, showing the Project Bin, Project Monitor, Clip Inspector, Activity feed, Studio Chat and 5-track timeline"
                     width="1400"
                     height="933"
@@ -1207,11 +1215,11 @@
                 <button
                   type="button"
                   class="gallery-btn"
-                  data-lightbox="./media/crops/gallery-chat.webp"
+                  data-lightbox="./media/crops/gallery-chat-hq.webp"
                   data-caption="Studio Chat — the agent replies to a note and flags the beat"
                 >
                   <img
-                    src="./media/crops/gallery-chat.webp"
+                    src="./media/crops/gallery-chat-hq.webp"
                     alt="Studio screenshot showing a live chat exchange and the updated timeline"
                     width="1400"
                     height="887"
@@ -1229,11 +1237,11 @@
                 <button
                   type="button"
                   class="gallery-btn"
-                  data-lightbox="./media/crops/gallery-playback.webp"
+                  data-lightbox="./media/crops/gallery-playback-hq.webp"
                   data-caption="Range playback in the monitor at 480p with cached frames"
                 >
                   <img
-                    src="./media/crops/gallery-playback.webp"
+                    src="./media/crops/gallery-playback-hq.webp"
                     alt="Studio screenshot showing monitor range playback and cached frames"
                     width="1400"
                     height="887"
@@ -1251,11 +1259,11 @@
                 <button
                   type="button"
                   class="gallery-btn"
-                  data-lightbox="./media/crops/gallery-layout.webp"
+                  data-lightbox="./media/crops/gallery-layout-hq.webp"
                   data-caption="The studio layout showing the bin, monitor, and clip inspector read-only"
                 >
                   <img
-                    src="./media/crops/gallery-layout.webp"
+                    src="./media/crops/gallery-layout-hq.webp"
                     alt="Studio screenshot showing the clip inspector and monitor"
                     width="1400"
                     height="887"
@@ -1323,7 +1331,7 @@
               <div class="ba is-pristine" id="compare" style="--pos: 50%">
                 <img
                   class="ba-img"
-                  src="./media/crops/compare-studio.webp"
+                  src="./media/crops/compare-studio-hq.webp"
                   alt="Kdenlive MCP Studio"
                   width="1600"
                   height="900"
@@ -1332,7 +1340,7 @@
                 <div class="ba-before">
                   <img
                     class="ba-img"
-                    src="./media/crops/compare-kdenlive.webp"
+                    src="./media/crops/compare-kdenlive-hq.webp"
                     alt="The Kdenlive 26.04 window for comparison"
                     width="1600"
                     height="900"
@@ -1994,7 +2002,7 @@ tar -xzf kdenlive-mcp-*-linux-x64.tar.gz
         preload="none"
         width="1280"
         height="720"
-        poster="./media/studio-banner.webp"
+        poster="./media/hero-studio-2000.webp"
       ></video>
     </dialog>
 
