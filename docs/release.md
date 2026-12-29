@@ -23,3 +23,5 @@
 Release automation supports signing, but maintainer review is still required.
 Never describe an artifact as independently audited or reproducible across archive
 formats unless the clean-build comparison has actually been completed.
+
+Release Please marker: merge a PR whose title or body contains `[release]` to open the next version PR.
