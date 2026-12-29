@@ -4,6 +4,11 @@ import { existsSync, statSync } from 'node:fs';
 import { open, readFile, unlink } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 
+import {
+  bundledRuntimeRootForExecutable,
+  findBundledRuntime,
+} from '@kdenlive-mcp/runtime-probe';
+
 export type RuntimeExecutable = 'ffmpeg' | 'ffprobe' | 'melt';
 
 function executableFile(path: string): boolean {
@@ -15,6 +20,8 @@ function executableFile(path: string): boolean {
 }
 
 export function resolveRuntimeExecutable(name: RuntimeExecutable): string {
+  const bundled = findBundledRuntime();
+  if (bundled !== null) return bundled.executables[name];
   const environmentName = `${name.toUpperCase()}_PATH`;
   const configured = process.env[environmentName];
   const fileName = process.platform === 'win32' ? `${name}.exe` : name;
@@ -94,6 +101,7 @@ export interface CommandExecutor {
 
 const ALLOWED_ENVIRONMENT = new Set([
   'APPDATA',
+  'FONTCONFIG_FILE',
   'HOME',
   'LANG',
   'LC_ALL',
@@ -108,11 +116,14 @@ const ALLOWED_ENVIRONMENT = new Set([
   'Path',
   'QML2_IMPORT_PATH',
   'QT_PLUGIN_PATH',
+  'QT_QPA_PLATFORM',
   'SystemRoot',
   'TEMP',
   'TMP',
   'USERPROFILE',
   'WINDIR',
+  'XDG_CACHE_HOME',
+  'XDG_DATA_HOME',
 ]);
 
 export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
@@ -146,6 +157,53 @@ export function runtimeEnvironment(executable: string): NodeJS.ProcessEnv {
     environment[pathName] = [dirname(executable), environment[pathName]]
       .filter((value): value is string => value !== undefined && value !== '')
       .join(delimiter);
+  }
+  const bundledRoot = bundledRuntimeRootForExecutable(executable);
+  if (bundledRoot !== null) {
+    const bin = join(bundledRoot, 'bin');
+    const lib = join(bundledRoot, 'lib');
+    const mltData = join(bundledRoot, 'share', 'mlt');
+    const isMelt = executableName === 'melt' || executableName === 'melt.exe';
+    if (isMelt) {
+      environment.MLT_REPOSITORY = join(lib, 'mlt');
+      environment.MLT_DATA = mltData;
+      environment.MLT_PROFILES_PATH = join(mltData, 'profiles');
+      environment.MLT_PRESETS_PATH = join(mltData, 'presets');
+      environment.QT_PLUGIN_PATH =
+        process.platform === 'win32' ? bin : join(bundledRoot, 'plugins');
+      if (
+        process.platform !== 'win32' &&
+        environment.QT_QPA_PLATFORM === undefined
+      ) {
+        environment.QT_QPA_PLATFORM = 'offscreen';
+      }
+      if (process.platform !== 'win32') {
+        const fontConfig = join(bundledRoot, 'etc', 'fonts', 'fonts.conf');
+        if (existsSync(fontConfig)) {
+          environment.FONTCONFIG_FILE = fontConfig;
+          environment.XDG_DATA_HOME = join(bundledRoot, 'share');
+          environment.XDG_CACHE_HOME = environment.XDG_CACHE_HOME ?? '/tmp';
+        }
+      }
+    }
+    const pathName =
+      process.platform === 'win32' && environment.Path !== undefined
+        ? 'Path'
+        : 'PATH';
+    const currentPath = environment[pathName];
+    const hasBin =
+      currentPath !== undefined &&
+      currentPath.split(delimiter)[0]?.toLowerCase() === bin.toLowerCase();
+    if (!hasBin) {
+      environment[pathName] = [bin, currentPath]
+        .filter((value): value is string => value !== undefined && value !== '')
+        .join(delimiter);
+    }
+    if (process.platform !== 'win32') {
+      environment.LD_LIBRARY_PATH = [lib, environment.LD_LIBRARY_PATH]
+        .filter((value): value is string => value !== undefined && value !== '')
+        .join(delimiter);
+    }
   }
   return environment;
 }

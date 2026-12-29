@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "releaseStrategy": "external-runtime",
+  "releaseStrategy": "bundled-runtime-with-host-fallback",
   "node": {
     "minimum": "22.0.0",
     "bundled": false
@@ -24,16 +24,68 @@
   "requiredMltServices": {
     "producers": ["avformat"],
     "consumers": ["avformat"],
-    "filters": ["qtext"],
+    "filters": ["qtext", "avfilter.subtitles"],
     "transitions": ["mix", "qtblend"]
   },
   "requiredEncoders": ["ffv1", "pcm_s16le"],
   "recommendedEncoders": ["libx264", "aac"],
+  "requiredFfmpegFilters": [
+    "ebur128",
+    "volumedetect",
+    "blackdetect",
+    "freezedetect",
+    "showwavespic"
+  ],
   "discoveryOrder": [
+    "bundled runtime/ folder beside the application or in the release layout",
     "FFMPEG_PATH/FFPROBE_PATH/MELT_PATH",
     "KDENLIVE_ROOT/MLT_ROOT",
     "standard Kdenlive installation directories",
     "APPDIR and Linux system prefixes",
     "PATH"
-  ]
+  ],
+  "bundledRuntime": {
+    "archiveName": "kdenlive-mcp-runtime-<version>-<platform>-x64",
+    "layout": "runtime/",
+    "platforms": ["windows-x64", "linux-x64"],
+    "windows": {
+      "source": "Kdenlive 26.12 package",
+      "mlt": "7.43.0",
+      "ffmpeg": "9.1",
+      "qt": "Qt 6 (dynamic)",
+      "modules": ["core", "avformat", "qt6", "xml", "plus"]
+    },
+    "linux": {
+      "source": "Ubuntu 24.04 distribution packages",
+      "mlt": "7.22.0",
+      "ffmpeg": "6.1.1",
+      "qt": "Qt 5 (dynamic)",
+      "modules": ["core", "avformat", "qt", "xml", "plus"]
+    },
+    "components": [
+      {
+        "name": "MLT",
+        "license": "LGPL-2.1-or-later",
+        "distribution": "dynamically loaded modules",
+        "source": "https://www.mltframework.org/"
+      },
+      {
+        "name": "Qt",
+        "license": "LGPL-3.0-only",
+        "distribution": "dynamic linking with relink rights",
+        "source": "https://www.qt.io/"
+      },
+      {
+        "name": "FFmpeg",
+        "license": "GPL-3.0-or-later for the Kdenlive Windows build (includes --enable-nonfree); GPL-2.0-or-later for Ubuntu 24.04 distribution build",
+        "distribution": "separate executables and shared libraries",
+        "source": "https://ffmpeg.org/",
+        "legalReviewNote": "The Kdenlive Windows FFmpeg build was configured with --enable-gpl, --enable-version3, and --enable-nonfree. Legal review is required before redistribution; see THIRD_PARTY_NOTICES.md."
+      }
+    ],
+    "provenanceFile": "runtime/PROVENANCE.json",
+    "noticesFile": "runtime/THIRD_PARTY_NOTICES.md",
+    "checksums": "sha256 published alongside each runtime archive",
+    "signing": "Sigstore cosign bundle and GitHub build provenance attestation"
+  }
 }

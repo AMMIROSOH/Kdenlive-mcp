@@ -37,6 +37,26 @@ export async function runDoctor(): Promise<DoctorReport> {
           fix: 'Install Node.js 22 or newer.',
         },
   );
+  const sources = new Set([
+    capabilities.ffmpeg.source,
+    capabilities.ffprobe.source,
+    capabilities.mlt.source,
+  ]);
+  const bundledRuntime =
+    sources.size === 1 && sources.has('bundled') ? capabilities.mlt.path : null;
+  checks.push(
+    bundledRuntime !== null
+      ? {
+          id: 'runtime-source',
+          status: 'pass',
+          message: `Using bundled runtime at ${bundledRuntime.replace(/([\\/])bin[\\/][^\\/]+$/u, '')}`,
+        }
+      : {
+          id: 'runtime-source',
+          status: 'pass',
+          message: `Using host runtime (ffmpeg: ${capabilities.ffmpeg.source}, ffprobe: ${capabilities.ffprobe.source}, melt: ${capabilities.mlt.source})`,
+        },
+  );
   for (const [id, executable] of [
     ['ffmpeg', capabilities.ffmpeg],
     ['ffprobe', capabilities.ffprobe],
@@ -47,7 +67,7 @@ export async function runDoctor(): Promise<DoctorReport> {
         ? {
             id,
             status: 'pass',
-            message: `${executable.version ?? 'version unknown'} at ${executable.path ?? 'unknown path'}`,
+            message: `${executable.version ?? 'version unknown'} at ${executable.path ?? 'unknown path'} (source: ${executable.source})`,
           }
         : {
             id,
@@ -55,8 +75,8 @@ export async function runDoctor(): Promise<DoctorReport> {
             message: `${id} was not discovered or could not run`,
             fix:
               id === 'melt'
-                ? 'Install Kdenlive/MLT or set KDENLIVE_ROOT, MLT_ROOT, or MELT_PATH.'
-                : `Install FFmpeg or set ${id.toUpperCase()}_PATH.`,
+                ? 'Install the bundled runtime, Kdenlive/MLT, or set KDENLIVE_ROOT, MLT_ROOT, or MELT_PATH.'
+                : `Install the bundled runtime, FFmpeg, or set ${id.toUpperCase()}_PATH.`,
           },
     );
   }

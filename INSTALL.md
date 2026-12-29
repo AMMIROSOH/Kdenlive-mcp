@@ -1,13 +1,15 @@
 # Installation
 
 Kdenlive MCP runs on Windows and Linux. Release archives contain the MCP server
-and its Node dependencies. They intentionally do not redistribute Node,
-Kdenlive, MLT, or FFmpeg in the first public release.
+and its Node dependencies; a separate runtime archive provides bundled MLT,
+FFmpeg, and ffprobe so a release works without installing Kdenlive. Node.js is
+not bundled.
 
 ## Requirements
 
 - Node.js 22 or newer.
-- Kdenlive with MLT, or separate `melt`, `ffmpeg`, and `ffprobe` executables.
+- A bundled runtime archive (recommended), or Kdenlive with MLT, or separate
+  `melt`, `ffmpeg`, and `ffprobe` executables.
 - Windows x64 or Linux x64. Other architectures are not release-tested yet.
 
 The supported Windows setup is Kdenlive 26.04.x through 26.12.x installed in
@@ -60,15 +62,30 @@ or:
 The doctor output shows every discovered path, version, required MLT service,
 and codec. Fix all failures before configuring a client.
 
+## Bundled runtime
+
+Download `kdenlive-mcp-runtime-<version>-windows-x64.zip` or
+`kdenlive-mcp-runtime-<version>-linux-x64.tar.gz` from the same release, verify
+its `.sha256`, and extract it into the application directory so `runtime/` sits
+beside `app/`. Alternatively, from the application directory:
+
+```sh
+./kdenlive-mcp runtime install
+```
+
+The command downloads the pinned runtime asset, verifies its published SHA-256,
+and extracts it into `runtime/`.
+
 ## Runtime discovery
 
 No Kdenlive path is normally required. Discovery checks, in order:
 
-1. `MELT_PATH`, `FFMPEG_PATH`, and `FFPROBE_PATH` as an executable file or a containing directory.
-2. `KDENLIVE_ROOT` and `MLT_ROOT`.
-3. Standard Windows system and per-user Kdenlive directories.
-4. Linux `/usr`, `/usr/local`, `/opt/kdenlive`, and AppImage `APPDIR`.
-5. `PATH`.
+1. A bundled `runtime/` folder beside the application or in the release layout.
+2. `MELT_PATH`, `FFMPEG_PATH`, and `FFPROBE_PATH` as an executable file or a containing directory.
+3. `KDENLIVE_ROOT` and `MLT_ROOT`.
+4. Standard Windows system and per-user Kdenlive directories.
+5. Linux `/usr`, `/usr/local`, `/opt/kdenlive`, and AppImage `APPDIR`.
+6. `PATH`.
 
 For a portable Kdenlive installation:
 

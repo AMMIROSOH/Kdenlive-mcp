@@ -191,13 +191,29 @@ const archive = join(
   `${archiveName}.${platform === 'windows' ? 'zip' : 'tar.gz'}`,
 );
 await rm(archive, { force: true });
-await run('tar', [
-  ...(platform === 'windows' ? ['-a', '-cf'] : ['-czf']),
-  archive,
-  '-C',
-  output,
-  basename(stage),
-]);
+await new Promise((resolvePromise, reject) => {
+  const child = spawn(
+    'tar',
+    [
+      ...(platform === 'windows' ? ['-a', '-cf'] : ['-czf']),
+      basename(archive),
+      basename(stage),
+    ],
+    {
+      cwd: output,
+      shell: false,
+      windowsHide: true,
+      stdio: 'inherit',
+      env: { ...process.env, CI: 'true' },
+    },
+  );
+  child.on('error', reject);
+  child.on('close', (code) =>
+    code === 0
+      ? resolvePromise()
+      : reject(new Error(`tar exited with ${String(code)}`)),
+  );
+});
 const archiveHash = createHash('sha256')
   .update(await readFile(archive))
   .digest('hex');

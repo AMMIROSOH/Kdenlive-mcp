@@ -45,12 +45,44 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Install runtime build dependencies (Linux)
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y melt ffmpeg patchelf binutils fonts-dejavu-core
+      - name: Install runtime build dependencies (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          choco install kdenlive --no-progress -y
+          if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y
+          }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm docs:check
       - run: pnpm sbom -- --output artifacts/release/sbom
       - run: pnpm licenses:report -- --output artifacts/release/licenses
       - run: pnpm package:release -- --platform ${{ matrix.platform }} --output artifacts/release
+      - run: pnpm bundle:runtime -- --platform ${{ matrix.platform }} --output artifacts/release
+      - name: Test bundled runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          node scripts/test-runtime-bundle.mjs \
+            --app "artifacts/release/kdenlive-mcp-${version}-${{ matrix.platform }}-x64" \
+            --runtime "artifacts/release/kdenlive-mcp-runtime-${version}-${{ matrix.platform }}-x64-stage"
+      - name: Test Linux bundle in bare Node image
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          docker run --rm \
+            -v "$PWD/artifacts/release/kdenlive-mcp-runtime-${version}-linux-x64-stage:/runtime:ro" \
+            -v "$PWD/artifacts/release/kdenlive-mcp-${version}-linux-x64:/app:ro" \
+            -v "$PWD/scripts/test-runtime-bundle.mjs:/test-runtime-bundle.mjs:ro" \
+            node:22-trixie-slim \
+            node /test-runtime-bundle.mjs --app /app --runtime /runtime
       - uses: sigstore/cosign-installer@v3
       - shell: bash
         run: |

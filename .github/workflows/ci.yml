@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg melt xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg melt xvfb xauth patchelf binutils fonts-dejavu-core
       - run: pnpm install --frozen-lockfile
       - run: pnpm capabilities -- --output artifacts/capabilities-linux.json
       - run: pnpm fixtures:milestone-1 -- --require-runtime
@@ -66,6 +66,22 @@ jobs:
         run: |
           version="$(node -p "require('./package.json').version")"
           pnpm release:verify -- --path "artifacts/release/kdenlive-mcp-${version}-linux-x64"
+      - run: pnpm bundle:runtime -- --platform linux --output artifacts/release
+      - name: Test bundled runtime
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          node scripts/test-runtime-bundle.mjs             --app "artifacts/release/kdenlive-mcp-${version}-linux-x64"             --runtime "artifacts/release/kdenlive-mcp-runtime-${version}-linux-x64-stage"
+      - name: Test bundled runtime in bare Node image
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          docker run --rm \
+            -v "$PWD/artifacts/release/kdenlive-mcp-runtime-${version}-linux-x64-stage:/runtime:ro" \
+            -v "$PWD/artifacts/release/kdenlive-mcp-${version}-linux-x64:/app:ro" \
+            -v "$PWD/scripts/test-runtime-bundle.mjs:/test-runtime-bundle.mjs:ro" \
+            node:22-trixie-slim \
+            node /test-runtime-bundle.mjs --app /app --runtime /runtime
       - uses: actions/upload-artifact@v4
         with:
           name: render-smoke-linux
@@ -104,6 +120,12 @@ jobs:
         run: |
           $version = node -p "require('./package.json').version"
           pnpm release:verify -- --path "artifacts/release/kdenlive-mcp-$version-windows-x64"
+      - run: pnpm bundle:runtime -- --platform windows --output artifacts/release
+      - name: Test bundled runtime
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          pnpm test:runtime-bundle -- --app "artifacts/release/kdenlive-mcp-$version-windows-x64" --runtime "artifacts/release/kdenlive-mcp-runtime-$version-windows-x64-stage"
       - uses: actions/upload-artifact@v4
         with:
           name: render-smoke-windows

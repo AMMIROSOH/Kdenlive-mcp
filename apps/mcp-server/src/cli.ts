@@ -22,6 +22,11 @@ function argumentsFor(name: string): string[] {
 }
 
 async function main(): Promise<void> {
+  if (process.argv[2] === 'runtime' && process.argv[3] === 'install') {
+    const { installRuntime } = await import('./runtime-install.js');
+    process.exitCode = await installRuntime(process.argv.slice(4));
+    return;
+  }
   if (process.argv.includes('--version')) {
     process.stdout.write(`kdenlive-mcp ${APP_VERSION}\n`);
     return;
@@ -39,7 +44,8 @@ Usage: kdenlive-mcp [options]
   --token-file <path> HTTP bearer-token file
   --studio            Start the read-only browser studio (prints one localhost URL)
   --studio-port <n>   Studio port (default: 7600, random if busy)
-  --doctor            Probe Node, Kdenlive/MLT, FFmpeg, services, and codecs
+  --doctor            Probe Node, MLT, FFmpeg, services, and codecs
+  runtime install     Download and install the pinned bundled runtime archive
   --version           Print the version
   --help              Print this help
 `);
@@ -54,17 +60,22 @@ Usage: kdenlive-mcp [options]
           ok: report.ok,
           checks: report.checks,
           runtime: {
+            source: report.checks.find((check) => check.id === 'runtime-source')
+              ?.message,
             ffmpeg: {
               path: report.capabilities.ffmpeg.path,
               version: report.capabilities.ffmpeg.version,
+              source: report.capabilities.ffmpeg.source,
             },
             ffprobe: {
               path: report.capabilities.ffprobe.path,
               version: report.capabilities.ffprobe.version,
+              source: report.capabilities.ffprobe.source,
             },
             melt: {
               path: report.capabilities.mlt.path,
               version: report.capabilities.mlt.version,
+              source: report.capabilities.mlt.source,
             },
           },
         };

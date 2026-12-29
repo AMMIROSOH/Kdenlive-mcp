@@ -1,10 +1,20 @@
 import { z } from 'zod';
 
+const runtimeSourceSchema = z.enum([
+  'bundled',
+  'environment',
+  'kdenlive-root',
+  'standard-directory',
+  'path',
+  'missing',
+]);
+
 const executableSchema = z.object({
   available: z.boolean(),
   path: z.string().nullable(),
   version: z.string().nullable(),
   error: z.string().nullable(),
+  source: runtimeSourceSchema,
 });
 
 export const capabilitySnapshotSchema = z.object({
